@@ -1,35 +1,38 @@
-// Small server-rendered SVG charts. No client JS.
-type P = { values: (number | null)[]; labels?: string[]; height?: number; target?: number; unit?: string };
-export function Line({ values, labels = [], height = 120, target, unit = "" }: P) {
-  const W = 320, H = height, pad = 22;
+// Server-rendered charts. No client JS.
+export function Spark({ values, color = "var(--foam)" }: { values: (number | null)[]; color?: string }) {
   const pts = values.map((v, i) => ({ v, i })).filter((p) => p.v != null) as { v: number; i: number }[];
-  if (pts.length < 2) return <div className="sub">Not enough data yet.</div>;
-  const all = pts.map((p) => p.v).concat(target ? [target] : []);
-  let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < 1) { hi += 1; lo -= 1; }
-  const x = (i: number) => pad + (i / (values.length - 1)) * (W - pad * 2);
-  const y = (v: number) => H - pad - ((v - lo) / (hi - lo)) * (H - pad * 2);
+  if (pts.length < 2) return <svg viewBox="0 0 100 30" preserveAspectRatio="none"><line x1="0" x2="100" y1="15" y2="15" stroke="var(--line)" strokeWidth="2" strokeDasharray="2 5" vectorEffect="non-scaling-stroke" /></svg>;
+  let lo = Math.min(...pts.map((p) => p.v)), hi = Math.max(...pts.map((p) => p.v)); if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+  const x = (i: number) => (i / (values.length - 1)) * 100, y = (v: number) => 27 - ((v - lo) / (hi - lo)) * 24;
   const d = pts.map((p, k) => `${k ? "L" : "M"}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
-  const last = pts[pts.length - 1];
-  return (<svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img">
-    {target ? <line x1={pad} x2={W - pad} y1={y(target)} y2={y(target)} stroke="var(--warn)" strokeDasharray="3 3" /> : null}
-    <path d={d} fill="none" stroke="var(--accent)" strokeWidth="2" />
-    <circle cx={x(last.i)} cy={y(last.v)} r="3" fill="var(--accent)" />
-    <text x={x(last.i)} y={y(last.v) - 6} textAnchor="end">{Math.round(last.v * 10) / 10}{unit}</text>
-    <text x={pad} y={H - 6}>{labels[0]}</text><text x={W - pad} y={H - 6} textAnchor="end">{labels[labels.length - 1]}</text>
-    <text x={2} y={y(hi) + 3}>{Math.round(hi)}</text><text x={2} y={y(lo) + 3}>{Math.round(lo)}</text>
-  </svg>);
+  return <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d={d} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></svg>;
 }
-export function Bars({ values, values2, labels = [], height = 120, target }: P & { values2?: (number | null)[] }) {
-  const W = 320, H = height, pad = 22;
-  const all = [...values, ...(values2 || []), target || 0].map((v) => v || 0);
-  const hi = Math.max(1, ...all);
-  const n = values.length, bw = (W - pad * 2) / n;
-  const y = (v: number) => H - pad - (v / hi) * (H - pad * 2);
-  return (<svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img">
-    {values.map((v, i) => <rect key={i} x={pad + i * bw + 1} y={y(v || 0)} width={values2 ? bw / 2 - 1 : bw - 2} height={H - pad - y(v || 0)} fill="var(--bar)" rx="1.5" />)}
-    {values2?.map((v, i) => <rect key={"b" + i} x={pad + i * bw + bw / 2} y={y(v || 0)} width={bw / 2 - 1} height={H - pad - y(v || 0)} fill="var(--bar2)" rx="1.5" />)}
-    {target ? <line x1={pad} x2={W - pad} y1={y(target)} y2={y(target)} stroke="var(--warn)" strokeDasharray="3 3" /> : null}
-    <text x={pad} y={H - 6}>{labels[0]}</text><text x={W - pad} y={H - 6} textAnchor="end">{labels[labels.length - 1]}</text>
-    <text x={2} y={y(hi) + 3}>{Math.round(hi)}</text>
-  </svg>);
+export function Lane({ name, value, target, unit = "", color, fmt = (n: number) => Math.round(n).toLocaleString("en-US") }: { name: string; value: number | null; target: number; unit?: string; color: string; fmt?: (n: number) => string }) {
+  const pct = value == null ? 0 : Math.max(0, Math.min(100, (value / target) * 100));
+  const text = <><span className="name">{name}</span><span className="val">{value == null ? "no data" : fmt(value)} <small>/ {fmt(target)}{unit}</small></span></>;
+  // Text is drawn twice: light on the lane, dark inside the fill, so it stays readable wherever the fill ends.
+  return (<div className="lane">
+    <div className="txt">{text}</div>
+    {pct > 0 ? <div className="fill" style={{ width: `${pct}%`, background: color }} aria-hidden="true"><div className="txt" style={{ width: `${10000 / pct}%` }}>{text}</div></div> : null}
+  </div>);
+}
+type Seg = { v: number; color: string };
+export function StackBars({ cols, ghost, labels }: { cols: Seg[][]; ghost?: number[]; labels: [string, string] }) {
+  const max = Math.max(1, ...cols.map((c) => c.reduce((a, s) => a + s.v, 0)), ...(ghost || []));
+  return (<><div className="bars">
+    {cols.map((c, i) => <div className="col" key={i}>
+      {ghost ? <span className="ghost" style={{ height: `${(ghost[i] / max) * 100}%` }} /> : null}
+      {c.filter((s) => s.v > 0).map((s, k) => <span key={k} className="seg" style={{ height: `${(s.v / max) * 100}%`, background: s.color, position: "relative" }} />)}
+    </div>)}
+  </div><div className="axis"><span>{labels[0]}</span><span>{labels[1]}</span></div></>);
+}
+export function FuelBars({ eaten, burned, target, labels }: { eaten: (number | null)[]; burned: (number | null)[]; target: number; labels: [string, string] }) {
+  const max = Math.max(target * 1.15, ...eaten.map((v) => v || 0), ...burned.map((v) => v || 0));
+  return (<><div className="bars">
+    <span className="target" style={{ bottom: `${(target / max) * 100}%` }} />
+    {eaten.map((v, i) => <div className="col" key={i}>
+      {v ? <span className="seg" style={{ height: `${(v / max) * 100}%`, background: v > target * 1.08 ? "var(--run)" : "var(--fuel)" }} /> : null}
+      {burned[i] ? <span className="tick" style={{ bottom: `${(burned[i]! / max) * 100}%` }} /> : null}
+    </div>)}
+  </div><div className="axis"><span>{labels[0]}</span><span>{labels[1]}</span></div></>);
 }

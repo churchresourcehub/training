@@ -5,9 +5,13 @@ export type Totals = { kcal: number; protein: number; carbs: number; fat: number
 export type FoodItem = { name: string; portion: string } & Totals;
 export type FoodEntry = { id: string; time: string; title: string; note?: string; items: FoodItem[]; totals: Totals; confidence?: string; caveat?: string; photo?: boolean; scale?: number };
 export type FoodDoc = { date: string; entries: FoodEntry[] };
+export type Extra = { id: string; kind: string; name: string; min: number };
+// What you tell the hub about a day: how it felt, a note, optional routines done, sessions marked done by hand.
+export type DayLog = { date: string; feel?: number; note?: string; extras: Extra[]; manual: string[] };
 export type Settings = { kcalTarget: number; proteinTarget: number; weightGoal?: number };
 export const DEFAULT_SETTINGS: Settings = { kcalTarget: 2200, proteinTarget: 180 };
 export const ZERO: Totals = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
+export const FEEL = ["", "Rough", "Hard", "Okay", "Good", "Great"];
 export function sumTotals(es: FoodEntry[]): Totals {
   return es.reduce((a, e) => { const s = e.scale ?? 1; return { kcal: a.kcal + e.totals.kcal * s, protein: a.protein + e.totals.protein * s, carbs: a.carbs + e.totals.carbs * s, fat: a.fat + e.totals.fat * s, fiber: a.fiber + (e.totals.fiber || 0) * s }; }, { ...ZERO });
 }

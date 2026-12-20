@@ -1,39 +1,55 @@
-import { readJson } from "@/lib/store";
-import { today, addDays, pretty, weekday } from "@/lib/dates";
-import type { FoodDoc } from "@/lib/types";
+import { loadDays, loadSettings } from "@/lib/data";
+import { today, addDays, pretty, weekdayLong } from "@/lib/dates";
 import { sumTotals } from "@/lib/types";
+import { Lane } from "../charts";
 import Capture, { EntryControls } from "./capture";
 export const dynamic = "force-dynamic";
+const r0 = (n: number) => Math.round(n).toLocaleString("en-US");
 export default async function Log({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const sp = await searchParams;
   const t = today();
-  const d = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : t;
-  const doc = (await readJson<FoodDoc>(`food/${d}.json`).catch(() => ({ data: null }))).data;
-  const entries = doc?.entries || [];
+  const d = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) && sp.d <= t ? sp.d : t;
+  const [[row], settings] = await Promise.all([loadDays([d]), loadSettings()]);
+  const entries = row.food?.entries || [];
   const tot = sumTotals(entries);
-  return (<main className="wrap">
-    <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-      <a href={`/log?d=${addDays(d, -1)}`}>‹</a><h1>{d === t ? "Today" : `${weekday(d)}, ${pretty(d)}`}</h1>{d < t ? <a href={`/log?d=${addDays(d, 1)}`}>›</a> : null}
+  const pk = tot.protein * 4, ck = tot.carbs * 4, fk = tot.fat * 9, sum = pk + ck + fk || 1;
+  return (<main className="shell">
+    <div className="dayhead">
+      <div><h1>{d === t ? "Food today" : weekdayLong(d)}</h1><div className="when">{pretty(d)} · <a className="link" href={`/log?d=${addDays(d, -1)}`}>Day before</a>{d < t ? <> · <a className="link" href={`/log?d=${addDays(d, 1)}`}>Day after</a></> : null}</div></div>
+      <a className="btn sm" href="/settings">Targets</a>
     </div>
-    <div className="sub">{Math.round(tot.kcal)} kcal · {Math.round(tot.protein)} g protein · {Math.round(tot.carbs)} g carbs · {Math.round(tot.fat)} g fat</div>
-    <Capture date={d} />
-    <div className="grid" style={{ marginTop: 14 }}>
-      {entries.slice().reverse().map((e) => (
-        <section className="card" key={e.id}>
-          <div style={{ display: "flex", gap: 12 }}>
-            {e.photo ? <img src={`/api/photo/${e.id}`} alt="" width={84} height={84} style={{ objectFit: "cover", borderRadius: 8, flex: "none" }} /> : null}
-            <div style={{ flex: 1 }}>
-              <h2 style={{ margin: 0 }}>{e.title}</h2>
-              <div className="sub">{e.time}{e.note ? ` · "${e.note}"` : ""}{e.confidence ? ` · ${e.confidence} confidence` : ""}</div>
-              <div style={{ marginTop: 4 }}><b>{Math.round(e.totals.kcal * (e.scale ?? 1))}</b> kcal · <b>{Math.round(e.totals.protein * (e.scale ?? 1))}</b> g P · {Math.round(e.totals.carbs * (e.scale ?? 1))} C · {Math.round(e.totals.fat * (e.scale ?? 1))} F{(e.scale ?? 1) !== 1 ? ` (×${e.scale})` : ""}</div>
-            </div>
+    <div className="cols flip">
+      <div>
+        <section className="hero" style={{ display: "block" }}>
+          <div className="bib hero-num" style={{ fontSize: "clamp(72px,18vw,112px)" }}>{r0(tot.kcal)}</div>
+          <div className="hero-cap">calories eaten <span>of {r0(settings.kcalTarget)}</span></div>
+          <div className="lanes" style={{ marginTop: 18 }}>
+            <Lane name="Calories" value={tot.kcal} target={settings.kcalTarget} unit=" kcal" color="var(--fuel)" />
+            <Lane name="Protein" value={tot.protein} target={settings.proteinTarget} unit=" g" color="var(--fuel)" />
           </div>
-          <details style={{ marginTop: 8 }}><summary className="sub">Items{e.caveat ? " and caveat" : ""}</summary>
-            {e.items.map((i, k) => <div className="row" key={k}><span className="t">{i.name} <span className="sub">{i.portion}</span></span><span className="sub">{Math.round(i.kcal)} kcal · {Math.round(i.protein)} g P</span></div>)}
-            {e.caveat ? <p className="sub">{e.caveat}</p> : null}
-          </details>
-          <EntryControls date={d} id={e.id} scale={e.scale ?? 1} />
-        </section>))}
+          <div className="split" aria-label="Share of calories from protein, carbs and fat"><i style={{ width: `${(pk / sum) * 100}%`, background: "var(--fuel)" }} /><i style={{ width: `${(ck / sum) * 100}%`, background: "var(--bike)" }} /><i style={{ width: `${(fk / sum) * 100}%`, background: "var(--run)" }} /></div>
+          <div className="legend"><span><i style={{ background: "var(--fuel)" }} />Protein {r0(tot.protein)} g</span><span><i style={{ background: "var(--bike)" }} />Carbs {r0(tot.carbs)} g</span><span><i style={{ background: "var(--run)" }} />Fat {r0(tot.fat)} g</span><span>Fiber {r0(tot.fiber)} g</span></div>
+        </section>
+        <section className="panel"><p className="small mute">Photo estimates are roughest on portion size and hidden oil. Use ×½ to ×2 on a meal to correct the portion, and trust the weekly trend over any one meal.</p></section>
+      </div>
+      <div>
+        <Capture date={d} />
+        {entries.slice().reverse().map((e) => { const s = e.scale ?? 1; return (
+          <section className="panel" key={e.id}>
+            <div className={e.photo ? "card-meal" : ""}>
+              {e.photo ? <img src={`/api/photo/${e.id}`} alt="" /> : null}
+              <div><h2 className="head">{e.title}</h2>
+                <div className="small mute">{e.time}{e.note ? ` · "${e.note}"` : ""}{s !== 1 ? ` · counted as ×${s}` : ""}</div>
+                <div className="macros"><div><b className="bib">{r0(e.totals.kcal * s)}</b>kcal</div><div><b className="bib">{r0(e.totals.protein * s)}</b>g protein</div><div><b className="bib">{r0(e.totals.carbs * s)}</b>g carbs</div><div><b className="bib">{r0(e.totals.fat * s)}</b>g fat</div></div>
+              </div>
+            </div>
+            <details style={{ marginTop: 12 }}><summary className="small mute">What Claude saw{e.confidence ? ` (${e.confidence} confidence)` : ""}</summary>
+              {e.items.map((i, k) => <div className="meal" key={k} style={{ gridTemplateColumns: "1fr auto" }}><div><div className="t">{i.name}</div><div className="small mute">{i.portion}</div></div><div className="small mute">{r0(i.kcal)} kcal · {r0(i.protein)} g protein</div></div>)}
+              {e.caveat ? <p className="small mute" style={{ marginTop: 6 }}>{e.caveat}</p> : null}
+            </details>
+            <EntryControls date={d} id={e.id} scale={s} />
+          </section>); })}
+      </div>
     </div>
   </main>);
 }

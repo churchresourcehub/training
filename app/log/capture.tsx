@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { Camera } from "../icons";
 
 async function shrink(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -22,26 +23,26 @@ export default function Capture({ date }: { date: string }) {
   const router = useRouter();
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]; if (!f) return;
-    setErr(""); try { setImg(await shrink(f)); } catch { setErr("Couldn't read that photo."); }
+    setErr(""); try { setImg(await shrink(f)); } catch { setErr("That photo couldn't be read. Try taking it again."); }
   }
   async function send() {
     setBusy(true); setErr("");
     try {
       const r = await fetch("/api/food", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image: img, note, date }) });
-      const j = await r.json(); if (!r.ok) throw new Error(j.error || "Failed");
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || "The estimate failed. Try again.");
       setImg(null); setNote(""); if (fileRef.current) fileRef.current.value = ""; router.refresh();
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
-  return (<section className="card" style={{ marginTop: 12 }}>
-    <input ref={fileRef} type="file" accept="image/*" capture="environment" onChange={pick} style={{ display: "none" }} id="cam" />
-    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-      <label htmlFor="cam" className="btn primary">{img ? "Retake" : "Take photo"}</label>
-      {img ? <img src={img} alt="" height={56} style={{ borderRadius: 8 }} /> : <span className="sub">or just describe it below</span>}
+  return (<section className="panel">
+    <input ref={fileRef} type="file" accept="image/*" capture="environment" onChange={pick} style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} id="cam" />
+    <div className="shoot">
+      <label htmlFor="cam" className="cam" aria-label={img ? "Retake photo" : "Take a photo of your food"}>{img ? <img src={img} alt="" /> : <Camera />}</label>
+      <div><h2 className="head">{img ? "Got it. Add a note if it helps." : "Log a meal"}</h2><p className="small mute">{img ? "Tap the photo to retake it." : "Take a photo, or just describe it."}</p></div>
     </div>
-    <textarea rows={2} placeholder='Optional note: "two servings", "ate half", "chick-fil-a 12ct nuggets"' value={note} onChange={(e) => setNote(e.target.value)} style={{ marginTop: 10 }} />
-    <div style={{ display: "flex", gap: 10, marginTop: 10, alignItems: "center" }}>
-      <button className="btn primary" disabled={busy || (!img && !note.trim())} onClick={send}>{busy ? "Estimating…" : "Log it"}</button>
-      {err ? <span style={{ color: "var(--warn)" }}>{err}</span> : null}
+    <textarea rows={2} placeholder='Note, if it helps: "ate half", "two servings", "12 count nuggets"' value={note} onChange={(e) => setNote(e.target.value)} style={{ marginTop: 14 }} />
+    <div className="row-btns">
+      <button className="btn go" disabled={busy || (!img && !note.trim())} onClick={send}>{busy ? "Estimating…" : "Log meal"}</button>
+      {err ? <span className="warn small" style={{ alignSelf: "center" }}>{err}</span> : null}
     </div>
   </section>);
 }
@@ -50,8 +51,8 @@ export function EntryControls({ date, id, scale }: { date: string; id: string; s
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   async function call(method: string, body: any) { setBusy(true); await fetch("/api/food", { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ date, id, ...body }) }); setBusy(false); router.refresh(); }
-  return (<div className="chips">
-    {[0.5, 1, 1.5, 2].map((s) => <button key={s} className={"btn" + (s === scale ? " primary" : "")} disabled={busy} onClick={() => call("PATCH", { scale: s })}>×{s}</button>)}
-    <button className="btn" disabled={busy} onClick={() => { if (window.confirm("Delete this entry?")) call("DELETE", {}); }}>Delete</button>
+  return (<div className="row-btns">
+    {[0.5, 1, 1.5, 2].map((s) => <button key={s} className={"btn sm" + (s === scale ? " pick" : "")} disabled={busy} aria-pressed={s === scale} onClick={() => call("PATCH", { scale: s })}>×{s === 0.5 ? "½" : s === 1.5 ? "1½" : s}</button>)}
+    <button className="btn sm" disabled={busy} onClick={() => { if (window.confirm("Delete this meal?")) call("DELETE", {}); }}>Delete meal</button>
   </div>);
 }

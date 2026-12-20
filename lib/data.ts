@@ -1,17 +1,31 @@
 import { readJson } from "./store";
-import type { DayDoc, FoodDoc, Settings } from "./types";
+import type { DayDoc, FoodDoc, DayLog, Settings } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
-export async function loadDays(dates: string[]) {
-  const [days, food] = await Promise.all([
-    Promise.all(dates.map((d) => readJson<DayDoc>(`days/${d}.json`).then((r) => r.data).catch(() => null))),
-    Promise.all(dates.map((d) => readJson<FoodDoc>(`food/${d}.json`).then((r) => r.data).catch(() => null))),
+import { DEMO, demoDay, demoFood, demoLog } from "./demo";
+
+export type DayBundle = { date: string; day: DayDoc | null; food: FoodDoc | null; log: DayLog | null };
+const safe = <T,>(p: string) => readJson<T>(p).then((r) => r.data).catch(() => null);
+
+export async function loadDays(dates: string[]): Promise<DayBundle[]> {
+  if (DEMO) return dates.map((date) => ({ date, day: demoDay(date), food: demoFood(date), log: demoLog(date) }));
+  const [days, food, logs] = await Promise.all([
+    Promise.all(dates.map((d) => safe<DayDoc>(`days/${d}.json`))),
+    Promise.all(dates.map((d) => safe<FoodDoc>(`food/${d}.json`))),
+    Promise.all(dates.map((d) => safe<DayLog>(`log/${d}.json`))),
   ]);
-  return dates.map((date, i) => ({ date, day: days[i], food: food[i] }));
+  return dates.map((date, i) => ({ date, day: days[i], food: food[i], log: logs[i] }));
 }
 export async function loadSettings(): Promise<Settings> {
-  try { const r = await readJson<Settings>("settings.json"); return { ...DEFAULT_SETTINGS, ...(r.data || {}) }; } catch { return DEFAULT_SETTINGS; }
+  if (DEMO) return { ...DEFAULT_SETTINGS, weightGoal: 205 };
+  const s = await safe<Settings>("settings.json");
+  return { ...DEFAULT_SETTINGS, ...(s || {}) };
+}
+export async function lastSync(): Promise<{ receivedAt: string; points: number; days: string[] } | null> {
+  if (DEMO) return { receivedAt: new Date().toISOString(), points: 42, days: [] };
+  return safe<any>("raw/latest.json");
 }
 export function configStatus() {
+  if (DEMO) return { blob: true, password: true, anthropic: true, ingest: true };
   return {
     blob: !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID),
     password: !!process.env.PASSWORD,
@@ -19,9 +33,9 @@ export function configStatus() {
     ingest: !!process.env.INGEST_TOKEN,
   };
 }
-
 // Round-trip test so Setup can show whether storage really works, and why not.
 export async function storageCheck(): Promise<{ ok: boolean; error?: string }> {
+  if (DEMO) return { ok: true };
   try {
     const { writeJson } = await import("./store");
     const stamp = new Date().toISOString();

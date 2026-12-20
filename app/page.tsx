@@ -1,96 +1,182 @@
-import { loadDays, loadSettings, configStatus } from "@/lib/data";
-import { readJson } from "@/lib/store";
-import { today, lastNDays, addDays, weekday, pretty, daysUntil } from "@/lib/dates";
-import { sumTotals } from "@/lib/types";
-import { SESSIONS, weekOf, matchDay, sportOf } from "@/lib/plan";
-import { Line, Bars } from "./charts";
+import { loadDays, loadSettings, configStatus, lastSync } from "@/lib/data";
+import { today, lastNDays, addDays, weekday, weekdayLong, pretty, dayNum, daysUntil, mondayOf, hm } from "@/lib/dates";
+import { sumTotals, FEEL } from "@/lib/types";
+import { SESSIONS, WEEKS, RACES, PLAN_START, SEASON_END, weekOf, dayPlan, isOptionalDay, sportOf, color, label, report, type Report } from "@/lib/plan";
+import { Spark, Lane, StackBars, FuelBars } from "./charts";
+import { SportIcon, Check, Bowl } from "./icons";
+import { Feel, MarkDone, Optional } from "./today-client";
 export const dynamic = "force-dynamic";
 
-const RACES = [{ name: "Tri Montgomery sprint", date: "2027-05-01" }, { name: "Brett Robinson Olympic", date: "2027-09-11" }, { name: "Augusta 70.3", date: "2027-09-26" }];
-const fmt = (v?: number, d = 0) => (v == null || !Number.isFinite(v) ? "–" : v.toLocaleString("en-US", { maximumFractionDigits: d }));
+const n0 = (v?: number | null, d = 0) => (v == null || !Number.isFinite(v) ? "–" : v.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
 
 export default async function Page() {
   const cfg = configStatus();
-  if (!cfg.blob) return <main className="wrap"><h1>Almost there</h1><p>Storage isn't connected yet. Open <a href="/setup">Setup</a>.</p></main>;
+  if (!cfg.blob) return <main className="shell"><div className="panel"><h1 className="head">Storage isn't connected yet</h1><p className="mute" style={{ marginTop: 6 }}>Open <a className="link" href="/setup">Setup</a> to see what's missing.</p></div></main>;
   const t = today();
   const dates = lastNDays(56, t);
-  const [rows, settings, raw] = await Promise.all([loadDays(dates), loadSettings(), readJson<any>("raw/latest.json").catch(() => ({ data: null }))]);
+  const mon = mondayOf(t);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+  const [rows, settings, sync] = await Promise.all([loadDays([...dates, ...week.filter((d) => d > t)]), loadSettings(), lastSync()]);
   const by = Object.fromEntries(rows.map((r) => [r.date, r]));
   const T = by[t];
-  const food = sumTotals(T.food?.entries || []);
   const m = (date: string, k: string) => by[date]?.day?.metrics?.[k]?.value;
-  const latest = (k: string) => { for (let i = dates.length - 1; i >= 0; i--) { const v = m(dates[i], k); if (v != null) return { v, date: dates[i] }; } return null; };
+  const series = (k: string) => dates.map((d) => m(d, k) ?? null);
+  const latest = (k: string) => { for (let i = dates.length - 1; i >= 0; i--) { const v = m(dates[i], k); if (v != null) return { v, date: dates[i], i }; } return null; };
+  const avg = (k: string, n: number) => { const v = dates.slice(-n).map((d) => m(d, k)).filter((x): x is number => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+
+  // fuel
+  const food = sumTotals(T.food?.entries || []);
+  const left = settings.kcalTarget - food.kcal;
   const burned = (m(t, "activeKcal") || 0) + (m(t, "basalKcal") || 0);
-  const weight = latest("weight"), rhr = latest("restingHr"), sleep = latest("sleep"), hrv = latest("hrv");
+  const last14 = dates.slice(-14);
+  const eaten14 = last14.map((d) => { const e = by[d].food?.entries; return e?.length ? sumTotals(e).kcal : null; });
+  const burned14 = last14.map((d) => { const a = m(d, "activeKcal"), b = m(d, "basalKcal"); return a || b ? (a || 0) + (b || 0) : null; });
 
-  const last30 = dates.slice(-30);
-  const lbl = [pretty(last30[0]), pretty(last30[29])];
-  const kIn = last30.map((d) => { const e = by[d].food?.entries; return e?.length ? Math.round(sumTotals(e).kcal) : null; });
-  const kOut = last30.map((d) => { const a = m(d, "activeKcal"), b = m(d, "basalKcal"); return a || b ? Math.round((a || 0) + (b || 0)) : null; });
-  const prot = last30.map((d) => { const e = by[d].food?.entries; return e?.length ? Math.round(sumTotals(e).protein) : null; });
-
-  // training: this week (Mon-Sun)
-  const dow = (new Date(t + "T12:00:00Z").getUTCDay() + 6) % 7;
-  const mon = addDays(t, -dow);
-  const week = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+  // training
   const wk = weekOf(t);
-  const plannedMin = week.flatMap((d) => SESSIONS.filter((s) => s.date === d && s.sport !== "Off" && !s.text.startsWith("OPTIONAL"))).reduce((a, s) => a + s.min, 0);
-  const doneMin = week.reduce((a, d) => a + (by[d]?.day?.workouts || []).reduce((x, w) => x + w.durationMin, 0), 0);
-  // weekly training minutes, last 8 weeks
+  const started = t >= PLAN_START;
+  const rep = (d: string): Report[] => SESSIONS.filter((s) => s.date === d).map((s) => report(s, by[d]?.day?.workouts || [], by[d]?.log || null, t));
+  const todayRep = rep(t);
+  const optional = isOptionalDay(t);
+  const nextUp = SESSIONS.find((s) => s.date > t);
+  const yRep = rep(addDays(t, -1));
+  const weekReps = week.map((d) => ({ d, reps: rep(d), extras: by[d]?.log?.extras || [], other: (by[d]?.day?.workouts || []) }));
+  const plannedMin = weekReps.flatMap((x) => x.reps).reduce((a, s) => a + s.min, 0);
+  const minsDone = (d: string) => (by[d]?.day?.workouts || []).reduce((a, w) => a + w.durationMin, 0) + (by[d]?.log?.extras || []).reduce((a, x) => a + x.min, 0)
+    + rep(d).filter((r) => r.manual).reduce((a, r) => a + r.min, 0);
+  const doneMin = week.reduce((a, d) => a + minsDone(d), 0);
+  const maxMin = Math.max(30, ...weekReps.flatMap((x) => x.reps.map((r) => r.min)));
+  const sleep = latest("sleep");
+
+  // 8-week training chart
   const weeks8 = Array.from({ length: 8 }, (_, i) => addDays(mon, (i - 7) * 7));
-  const wkDone = weeks8.map((s) => Array.from({ length: 7 }, (_, i) => addDays(s, i)).reduce((a, d) => a + (by[d]?.day?.workouts || []).reduce((x, w) => x + w.durationMin, 0), 0) / 60);
-  const wkPlan = weeks8.map((s) => SESSIONS.filter((x) => x.date >= s && x.date <= addDays(s, 6) && x.sport !== "Off" && !x.text.startsWith("OPTIONAL")).reduce((a, x) => a + x.min, 0) / 60);
-  const todayPlan = matchDay(t, T.day?.workouts || []);
-  const syncedAt = raw?.data?.receivedAt ? new Date(raw.data.receivedAt).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+  const sports = ["Swim", "Bike", "Run", "Strength", "HIIT", "Stretch", "Other"];
+  const cols = weeks8.map((s) => { const ds = Array.from({ length: 7 }, (_, i) => addDays(s, i));
+    return sports.map((sp) => ({ color: ["Swim", "Bike", "Run"].includes(sp) ? color(sp) : "var(--lift)", v: ds.reduce((a, d) => a + (by[d]?.day?.workouts || []).filter((w) => sportOf(w) === sp).reduce((x, w) => x + w.durationMin, 0) + (by[d]?.log?.extras || []).filter((x) => x.kind === sp).reduce((x, e) => x + e.min, 0), 0) })); });
+  const ghost = weeks8.map((s) => SESSIONS.filter((x) => x.date >= s && x.date <= addDays(s, 6)).reduce((a, x) => a + x.min, 0));
 
-  return (<main className="wrap">
-    <h1>{weekday(t)}, {pretty(t)}</h1>
-    <div className="sub">{wk ? `Week ${wk.week} · ${wk.phase.replace(/^\d /, "")} · ${wk.kind}` : "Plan starts Dec 21"} · Health data {syncedAt ? `synced ${syncedAt}` : "not synced yet"}</div>
-    <div className="chips">{RACES.map((r) => <span key={r.name} className="pill">{r.name}: {daysUntil(r.date)} days</span>)}</div>
+  // season line
+  const span = (Date.parse(SEASON_END) - Date.parse(PLAN_START)) / 86400000;
+  const pos = (d: string) => Math.max(0, Math.min(100, ((Date.parse(d) - Date.parse(PLAN_START)) / 86400000 / span) * 100));
+  const phases = [...new Set(WEEKS.map((w) => w.phase))].map((p) => ({ p, n: WEEKS.filter((w) => w.phase === p).length }));
 
-    <div className="tiles">
-      <Tile k="Eaten" v={fmt(food.kcal)} s={`of ${fmt(settings.kcalTarget)} kcal`} pct={food.kcal / settings.kcalTarget} />
-      <Tile k="Protein" v={`${fmt(food.protein)} g`} s={`of ${settings.proteinTarget} g`} pct={food.protein / settings.proteinTarget} />
-      <Tile k="Burned" v={burned ? fmt(burned) : "–"} s="active + resting kcal" />
-      <Tile k="Steps" v={fmt(m(t, "steps"))} s="today" />
-      <Tile k="Sleep" v={sleep ? `${fmt(sleep.v, 1)} h` : "–"} s={sleep ? pretty(sleep.date) : "no data"} />
-      <Tile k="Resting HR" v={rhr ? fmt(rhr.v) : "–"} s={hrv ? `HRV ${fmt(hrv.v)} ms` : "bpm"} />
-      <Tile k="Weight" v={weight ? `${fmt(weight.v, 1)}` : "–"} s={weight ? (settings.weightGoal ? `goal ${settings.weightGoal}` : pretty(weight.date)) : "no data"} />
+  const trend = (k: string, name: string, sub: string, unit: string, d: number, col: string, v: number | null | undefined, vals: (number | null)[], delta?: string) => (
+    <div className="trend" key={k}><div className="k">{name}<small>{delta || sub}</small></div><Spark values={vals} color={col} /><div className="v bib">{n0(v, d)}<small>{unit}</small></div></div>);
+  const w = latest("weight"); const wPrev = w ? (() => { for (let i = w.i - 7; i >= 0; i--) { const v = m(dates[i], "weight"); if (v != null) return v; } return null; })() : null;
+  const wDelta = w && wPrev != null ? `${w.v - wPrev <= 0 ? "down" : "up"} ${Math.abs(w.v - wPrev).toFixed(1)} lb in a week` : undefined;
+
+  const Slab = ({ r }: { r: Report }) => (<div className="slab">
+    <div className="block" style={{ background: color(r.sport) }}><SportIcon sport={r.sport} /><div><div className="bib">{r.status === "done" ? Math.round(r.actualMin!) : r.min}</div><small>{r.status === "done" ? `of ${r.min} min` : "min"}</small></div></div>
+    <div className="what"><h3>{label(r.sport)}{r.status === "done" ? <span className="done-tag"><Check /> {r.verdict}</span> : r.status === "missed" ? <span className="opt-tag">Not recorded</span> : null}</h3>
+      {r.status === "done" && !r.manual ? <p style={{ color: "var(--foam)" }}>{[r.distance ? `${n0(r.distance, r.distanceUnit === "yd" || r.distanceUnit === "m" ? 0 : 1)} ${r.distanceUnit || ""}` : null, r.avgHr ? `${r.avgHr} bpm avg` : null, r.kcal ? `${n0(r.kcal)} kcal` : null].filter(Boolean).join("  ·  ")}</p> : null}
+      <p>{r.text}</p>
+      {r.status !== "done" || r.manual ? <div className="row-btns"><MarkDone date={r.date} sport={r.sport} done={!!r.manual} /></div> : null}
+    </div></div>);
+
+  return (<main className="shell">
+    <div className="dayhead">
+      <div><h1>{weekdayLong(t)}</h1><div className="when">{pretty(t)}{sync ? "" : " · health data not synced yet"}</div></div>
+      <div className="phase">{wk && started ? <><strong>Week {wk.week} of {WEEKS.length}</strong>{wk.phase}, {wk.kind.toLowerCase()} week</> : <><strong>Plan starts {pretty(PLAN_START)}</strong>{daysUntil(PLAN_START)} day{daysUntil(PLAN_START) === 1 ? "" : "s"} out</>}</div>
     </div>
 
-    <div className="grid g2">
-      <section className="card"><h2>Today's training</h2>
-        {todayPlan.length === 0 ? <div className="sub">Rest day on the plan.</div> : todayPlan.map((s, i) => (
-          <div className="row" key={i}><span className={"pill " + (s.sport === "RACE" ? "race" : s.done ? "ok" : "")}>{s.done ? "done" : s.sport}</span><span className="t">{s.min ? `${s.min} min · ` : ""}{s.text}</span></div>))}
-        {(T.day?.workouts || []).map((w) => <div className="row" key={w.id}><span className="pill ok">{sportOf(w)}</span><span className="t">{w.name} · {w.durationMin} min{w.distance ? ` · ${fmt(w.distance, 1)} ${w.distanceUnit || ""}` : ""}{w.avgHr ? ` · ${fmt(w.avgHr)} bpm` : ""}</span></div>)}
-      </section>
-      <section className="card"><h2>This week · {fmt(doneMin / 60, 1)} of {fmt(plannedMin / 60, 1)} h</h2>
-        <div className="week">{week.map((d) => {
-          const p = matchDay(d, by[d]?.day?.workouts || []);
-          return <div key={d} className={"d" + (d === t ? " today" : "")}><div className="n">{weekday(d)}</div>
-            {p.length ? p.map((s, i) => <div key={i} style={{ opacity: s.text.startsWith("OPTIONAL") ? 0.6 : 1 }}>{s.done ? "✓ " : ""}{s.sport}</div>) : <div className="n">off</div>}</div>;
-        })}</div>
-        {wk?.note ? <p className="sub">{wk.note}</p> : null}
-      </section>
+    <div className="cols">
+      <div>
+        <section className="hero">
+          <div className="hero-left">
+            <div className={"bib hero-num" + (left < 0 ? " over" : "")}>{n0(Math.abs(left))}</div>
+            <div className="hero-cap">{left < 0 ? "calories over today" : "calories left today"} <span>of {n0(settings.kcalTarget)}</span></div>
+          </div>
+          <div className="lanes">
+            <Lane name="Eaten" value={food.kcal} target={settings.kcalTarget} unit=" kcal" color="var(--fuel)" />
+            <Lane name="Protein" value={food.protein} target={settings.proteinTarget} unit=" g" color="var(--fuel)" />
+            <Lane name="Training this week" value={started ? doneMin : null} target={Math.max(plannedMin, 1)} color="var(--bike)" fmt={hm} unit=" h" />
+            <Lane name="Sleep last night" value={sleep && sleep.date >= addDays(t, -1) ? sleep.v : null} target={8} unit=" h" color="var(--rest)" fmt={(n) => n.toFixed(1)} />
+          </div>
+        </section>
 
-      <section className="card"><h2>Calories in vs out · 30 days</h2><Bars values={kIn} values2={kOut} labels={lbl} target={settings.kcalTarget} />
-        <div className="sub">Green is eaten, tan is burned. Dashed line is your target.</div></section>
-      <section className="card"><h2>Protein · 30 days</h2><Bars values={prot} labels={lbl} target={settings.proteinTarget} /></section>
-      <section className="card"><h2>Weight · 8 weeks</h2><Line values={dates.map((d) => m(d, "weight") ?? null)} labels={[pretty(dates[0]), pretty(t)]} target={settings.weightGoal} /></section>
-      <section className="card"><h2>Resting heart rate · 8 weeks</h2><Line values={dates.map((d) => m(d, "restingHr") ?? null)} labels={[pretty(dates[0]), pretty(t)]} /></section>
-      <section className="card"><h2>Training hours by week</h2><Bars values={wkDone} values2={wkPlan} labels={[pretty(weeks8[0]), pretty(weeks8[7])]} />
-        <div className="sub">Green is done, tan is planned core hours.</div></section>
-      <section className="card"><h2>Eaten today</h2>
-        {(T.food?.entries || []).length === 0 ? <div className="sub">Nothing logged yet. <a href="/log">Log a meal</a>.</div> :
-          T.food!.entries.map((e) => <div className="row" key={e.id}><span className="t">{e.time} · {e.title}</span><span className="sub">{fmt(e.totals.kcal * (e.scale ?? 1))} kcal · {fmt(e.totals.protein * (e.scale ?? 1))} g P</span></div>)}
-        <div className="sub" style={{ marginTop: 8 }}>Carbs {fmt(food.carbs)} g · Fat {fmt(food.fat)} g · Fiber {fmt(food.fiber)} g</div>
-      </section>
+        <section className="panel">
+          <h2 className="head">{optional && !todayRep.length ? "Today is optional" : "Today's training"}</h2>
+          <div style={{ marginTop: 14 }}>
+            {todayRep.map((r, i) => <Slab key={i} r={r} />)}
+            {optional ? <div style={{ marginTop: todayRep.length ? 14 : 0 }}><Optional date={t} extras={T.log?.extras || []} sunday={weekday(t) === "Sun"} /></div> : null}
+            {!todayRep.length && !optional ? <p className="mute">{started ? (dayPlan(t)[0]?.text || "Rest day.") : "Nothing yet. The plan starts tomorrow."}</p> : null}
+            {todayRep.some((r) => r.status === "done") || (T.log?.extras || []).length ? <Feel date={t} feel={T.log?.feel} note={T.log?.note} /> : null}
+            {nextUp && (!todayRep.length || todayRep.every((r) => r.status === "done")) ? <p className="small mute" style={{ marginTop: 14 }}>Next up: {label(nextUp.sport)}, {nextUp.min} min on {weekdayLong(nextUp.date)}.</p> : null}
+          </div>
+        </section>
+
+        {yRep.length ? <section className="panel">
+          <h2 className="head">How yesterday went</h2>
+          <div style={{ marginTop: 14 }}>{yRep.map((r, i) => <Slab key={i} r={r} />)}
+            {by[addDays(t, -1)]?.log?.feel ? <p className="small" style={{ marginTop: 12 }}>You said it felt <strong>{FEEL[by[addDays(t, -1)].log!.feel!].toLowerCase()}</strong>.{by[addDays(t, -1)].log!.note ? ` "${by[addDays(t, -1)].log!.note}"` : ""}</p>
+              : yRep.some((r) => r.status === "done") ? <Feel date={addDays(t, -1)} feel={undefined} note={by[addDays(t, -1)]?.log?.note} /> : null}
+          </div>
+        </section> : null}
+
+        <section className="panel">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
+            <h2 className="head">This week</h2><span className="small mute">{hm(doneMin)} done of {hm(plannedMin)} planned</span></div>
+          <div className="week">{weekReps.map(({ d, reps, extras }) => (
+            <a key={d} href="/plan" className={"wd" + (d === t ? " today" : "")} aria-label={`${weekdayLong(d)}: ${reps.map((r) => `${label(r.sport)} ${r.min} min ${r.status}`).join(", ") || "optional or rest"}`}>
+              <span className="l">{weekday(d)}</span><span className="bib n">{dayNum(d)}</span>
+              <span className="marks">
+                {reps.map((r, i) => <span key={i} className={"mark" + (r.status === "done" ? " done" : "")} style={{ height: Math.max(9, (r.min / maxMin) * 58), borderColor: r.status === "done" ? "transparent" : color(r.sport), background: r.status === "done" ? color(r.sport) : "transparent", opacity: r.status === "missed" ? 0.35 : 1 }} />)}
+                {extras.map((x) => <span key={x.id} className="mark done" style={{ height: 9, background: color(x.kind) }} />)}
+                {!reps.length && !extras.length ? <span className="restdot" /> : null}
+              </span>
+            </a>))}</div>
+          <div className="legend"><span><i style={{ background: "var(--swim)" }} />Swim</span><span><i style={{ background: "var(--bike)" }} />Ride</span><span><i style={{ background: "var(--run)" }} />Run</span><span><i style={{ border: "2px solid var(--mute)" }} />Still to do</span></div>
+          {wk?.note && started ? <p className="small mute" style={{ marginTop: 10 }}>{wk.note}</p> : null}
+        </section>
+
+        <section className="panel">
+          <h2 className="head">Fuel, last 14 days</h2>
+          <FuelBars eaten={eaten14} burned={burned14} target={settings.kcalTarget} labels={[pretty(last14[0]), "Today"]} />
+          <div className="legend"><span><i style={{ background: "var(--fuel)" }} />Eaten</span><span><i style={{ background: "var(--foam)", height: 3, borderRadius: 2 }} />Burned</span><span><i style={{ borderTop: "2px dashed var(--mute)", height: 0, borderRadius: 0 }} />Target</span></div>
+        </section>
+      </div>
+
+      <div>
+        <section className="panel">
+          <h2 className="head">Season</h2>
+          <div className="season-wrap">
+            <div className="season">{phases.map((p, i) => <span key={p.p} className="ph" style={{ flex: p.n, background: i % 2 ? "var(--raised)" : "#1b3a57" }}>{p.n >= 5 ? p.p : ""}</span>)}</div>
+            {RACES.map((r) => <span key={r.name} className="flag" style={{ left: `calc(${pos(r.date)}% - 2px)`, background: r.color }} />)}
+            {started ? <span className="now" style={{ left: `${pos(t)}%` }} aria-label="Today" /> : null}
+          </div>
+          <div className="races">{RACES.map((r) => <div className="race" key={r.name}><i style={{ background: r.color }} /><div><strong style={{ fontStretch: "88%" }}>{r.name}</strong><div className="small mute">{r.kind} · {pretty(r.date)}</div></div><div className="bib d">{daysUntil(r.date)}<small>days</small></div></div>)}</div>
+        </section>
+
+        <section className="panel">
+          <h2 className="head">Body</h2>
+          <div style={{ marginTop: 6 }}>
+            {trend("w", "Weight", w ? `last weighed ${pretty(w.date)}` : "from your Withings scale", "lb", 1, "var(--foam)", w?.v, series("weight"), wDelta)}
+            {trend("r", "Resting heart rate", "8 weeks", "bpm", 0, "var(--run)", latest("restingHr")?.v, series("restingHr"))}
+            {trend("h", "HRV", "8 weeks", "ms", 0, "var(--rest)", latest("hrv")?.v, series("hrv"))}
+            {trend("s", "Sleep", "7-night average", "h", 1, "var(--rest)", avg("sleep", 7), series("sleep").slice(-28))}
+            {trend("st", "Steps", "7-day average", "", 0, "var(--bike)", avg("steps", 7), series("steps").slice(-28))}
+          </div>
+          {!sync ? <p className="small mute" style={{ marginTop: 8 }}>These fill in after the first health sync. <a className="link" href="/setup">Set it up</a></p> : null}
+        </section>
+
+        <section className="panel">
+          <h2 className="head">Training by week</h2>
+          <StackBars cols={cols} ghost={ghost} labels={[`Week of ${pretty(weeks8[0])}`, "This week"]} />
+          <div className="legend"><span><i style={{ background: "var(--swim)" }} />Swim</span><span><i style={{ background: "var(--bike)" }} />Ride</span><span><i style={{ background: "var(--run)" }} />Run</span><span><i style={{ background: "var(--lift)" }} />Optional</span><span><i style={{ border: "2px dashed var(--line)" }} />Planned</span></div>
+        </section>
+
+        <section className="panel">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><h2 className="head">Eaten today</h2><a className="link small" href="/log">Open food log</a></div>
+          <div style={{ marginTop: 6 }}>
+            {(T.food?.entries || []).length === 0 ? <p className="mute" style={{ marginTop: 8 }}>Nothing logged yet. Take a photo of your next meal.</p> :
+              T.food!.entries.map((e) => <div className="meal" key={e.id}>{e.photo ? <img src={`/api/photo/${e.id}`} alt="" /> : <span className="ph"><Bowl /></span>}
+                <div><div className="t">{e.title}</div><div className="small mute">{e.time} · {n0(e.totals.protein * (e.scale ?? 1))} g protein</div></div>
+                <div className="bib k">{n0(e.totals.kcal * (e.scale ?? 1))}<small>kcal</small></div></div>)}
+          </div>
+          {burned ? <p className="small mute" style={{ marginTop: 10 }}>Burned so far today: {n0(burned)} kcal, counting resting burn.</p> : null}
+        </section>
+      </div>
     </div>
-    {!cfg.anthropic || !cfg.ingest ? <p className="sub">Setup isn't finished: {[!cfg.anthropic && "food photos", !cfg.ingest && "health sync"].filter(Boolean).join(" and ")} still need a key. <a href="/setup">Setup</a></p> : null}
-    <a className="btn primary fab" href="/log">+ Food</a>
+    {!cfg.anthropic ? <p className="small mute" style={{ marginTop: 14 }}>Food photos need an Anthropic key. <a className="link" href="/setup">Setup</a></p> : null}
   </main>);
-}
-function Tile({ k, v, s, pct }: { k: string; v: string; s?: string; pct?: number }) {
-  return <div className="card tile"><div className="k">{k}</div><div className="v">{v}</div>{s ? <div className="s">{s}</div> : null}
-    {pct != null && Number.isFinite(pct) ? <div className="meter"><i style={{ width: `${Math.min(100, Math.round(pct * 100))}%` }} /></div> : null}</div>;
 }
