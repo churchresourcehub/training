@@ -13,9 +13,20 @@ export async function loadSettings(): Promise<Settings> {
 }
 export function configStatus() {
   return {
-    blob: !!process.env.BLOB_READ_WRITE_TOKEN,
+    blob: !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID),
     password: !!process.env.PASSWORD,
     anthropic: !!process.env.ANTHROPIC_API_KEY,
     ingest: !!process.env.INGEST_TOKEN,
   };
+}
+
+// Round-trip test so Setup can show whether storage really works, and why not.
+export async function storageCheck(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { writeJson } = await import("./store");
+    const stamp = new Date().toISOString();
+    await writeJson("health/ping.json", { stamp });
+    const r = await readJson<{ stamp: string }>("health/ping.json");
+    return r.data?.stamp === stamp ? { ok: true } : { ok: false, error: "Wrote a test file but could not read it back." };
+  } catch (e: any) { return { ok: false, error: String(e?.message || e).slice(0, 300) }; }
 }

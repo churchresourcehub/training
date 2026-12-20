@@ -1,14 +1,16 @@
-import { configStatus } from "@/lib/data";
+import { configStatus, storageCheck } from "@/lib/data";
 import { readJson } from "@/lib/store";
 export const dynamic = "force-dynamic";
 export default async function Setup() {
   const c = configStatus();
   let last: any = null; if (c.blob) { try { last = (await readJson<any>("raw/latest.json")).data; } catch {} }
+  const store = c.blob ? await storageCheck() : { ok: false, error: "No Blob store is connected to this project." };
   const Item = ({ ok, label }: { ok: boolean; label: string }) => <div className="row"><span className={"pill " + (ok ? "ok" : "")}>{ok ? "set" : "missing"}</span><span className="t"><code>{label}</code></span></div>;
   return (<main className="wrap" style={{ maxWidth: 720 }}>
     <h1>Setup</h1>
     <section className="card" style={{ marginTop: 12 }}><h2>Environment variables in Vercel</h2>
-      <Item ok={c.blob} label="BLOB_READ_WRITE_TOKEN" /><Item ok={c.password} label="PASSWORD" /><Item ok={c.anthropic} label="ANTHROPIC_API_KEY" /><Item ok={c.ingest} label="INGEST_TOKEN" />
+      <Item ok={c.blob} label="Blob store (BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN)" /><Item ok={c.password} label="PASSWORD" /><Item ok={c.anthropic} label="ANTHROPIC_API_KEY" /><Item ok={c.ingest} label="INGEST_TOKEN" />
+      <div className="row"><span className={"pill " + (store.ok ? "ok" : "")}>{store.ok ? "working" : "failing"}</span><span className="t">Storage read and write test{store.ok ? "" : `: ${store.error}`}</span></div>
       <p className="sub">Set these under Project, Settings, Environment Variables, then redeploy. Values never show here.</p>
     </section>
     <section className="card" style={{ marginTop: 12 }}><h2>Apple Health and Garmin</h2>
