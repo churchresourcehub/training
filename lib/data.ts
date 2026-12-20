@@ -44,3 +44,7 @@ export async function storageCheck(): Promise<{ ok: boolean; error?: string }> {
     return r.data?.stamp === stamp ? { ok: true } : { ok: false, error: "Wrote a test file but could not read it back." };
   } catch (e: any) { return { ok: false, error: String(e?.message || e).slice(0, 300) }; }
 }
+export async function lastRejected(): Promise<{ at: string; reason: string } | null> {
+  if (DEMO) return null;
+  return safe<any>("raw/rejected.json");
+}

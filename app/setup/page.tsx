@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { configStatus, storageCheck, lastSync } from "@/lib/data";
+import { configStatus, storageCheck, lastSync, lastRejected } from "@/lib/data";
 export const dynamic = "force-dynamic";
 
 function Steps({ items }: { items: (string | [string, string])[] }) {
@@ -10,7 +10,9 @@ export default async function Setup() {
   const c = configStatus();
   const h = await headers();
   const url = `https://${h.get("host") || "YOUR-SITE"}/api/ingest`;
-  const [store, last] = await Promise.all([c.blob ? storageCheck() : Promise.resolve({ ok: false, error: "No Blob store is connected to this project." }), c.blob ? lastSync() : Promise.resolve(null)]);
+  const [store, last, rej] = await Promise.all([c.blob ? storageCheck() : Promise.resolve({ ok: false, error: "No Blob store is connected to this project." }), c.blob ? lastSync() : Promise.resolve(null), c.blob ? lastRejected() : Promise.resolve(null)]);
+  const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const rejNewer = rej && (!last || rej.at > last.receivedAt);
   const S = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => <div className="status"><span className={"dot" + (ok ? " ok" : "")} /><span>{children}</span></div>;
   return (<main className="shell">
     <div className="dayhead"><div><h1>Setup</h1><div className="when">Everything flows into Apple Health first, then one app sends it here.</div></div><a className="btn sm" href="/settings">Targets</a></div>
@@ -22,7 +24,8 @@ export default async function Setup() {
             <S ok={c.blob && store.ok}>Storage{c.blob && !store.ok ? `: ${store.error}` : ""}</S>
             <S ok={c.anthropic}>Food photos (Anthropic key)</S>
             <S ok={c.ingest}>Health sync token</S>
-            <S ok={!!last}>{last ? `Last health sync: ${new Date(last.receivedAt).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}, ${last.points} readings` : "Last health sync: nothing received yet"}</S>
+            <S ok={!!last && !rejNewer}>{last ? `Last health sync: ${when(last.receivedAt)}, ${last.points} readings${last.points === 0 ? ". The export arrived but had nothing the hub recognizes, so check the selected metrics." : ""}` : "Last health sync: nothing received yet"}</S>
+            {rejNewer ? <S ok={false}>An export was turned away at {when(rej!.at)}. {rej!.reason}</S> : null}
           </div>
           <p className="small mute" style={{ marginTop: 10 }}>Anything red is fixed in Vercel under Settings, Environment Variables, followed by a redeploy.</p></section>
         <section className="panel"><h2 className="head">Put it on your phone</h2><p className="small mute" style={{ marginTop: 8 }}>Open this site in Safari, tap Share, then Add to Home Screen. It opens full screen like an app.</p></section>
