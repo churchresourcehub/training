@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { loadHistory } from "@/lib/data";
 import { buildPack } from "@/lib/ask";
 import { today } from "@/lib/dates";
+import { claudeJson } from "@/lib/claude";
 export const maxDuration = 60;
 
 const SYSTEM = `You answer questions about one person's own training and health record. Everything you know about it is in the data the user message carries. The person asking is the owner.
@@ -10,26 +11,21 @@ const SYSTEM = `You answer questions about one person's own training and health 
 - If the record cannot answer (splits, laps, power, a date before the record starts), say so plainly and offer the nearest thing it can answer. Never invent a number, a date or a workout.
 - Lead with the answer: the number and the date in the first sentence. Then at most a few short lines of context, such as the runners-up. Plain words, talking to "you". No praise, no filler, no medical advice, no em dashes.
 - Suspicious rows exist (a run with 4 calories, a pace no one runs). Mention it when your answer leans on one.
-Return ONLY a JSON object: {"answer": ["one to three short paragraphs"], "days": [{"date": "YYYY-MM-DD", "label": "a few words on why this day matters"}]}. List up to 6 days that the answer names, most important first. Use an empty list when no single day applies.`;
+In "days", give each day a label of a few words on why it matters. List up to 6 days that the answer names, most important first. Use an empty list when no single day applies.`;
 
 export async function POST(req: Request) {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return NextResponse.json({ error: "ANTHROPIC_API_KEY is not set in Vercel yet. See Setup." }, { status: 500 });
+  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "ANTHROPIC_API_KEY is not set in Vercel yet. See Setup." }, { status: 500 });
   const { question } = await req.json().catch(() => ({}));
   const q = String(question || "").trim().slice(0, 300);
   if (q.length < 3) return NextResponse.json({ error: "Type a question first." }, { status: 400 });
   const t = today();
   const days = (await loadHistory()).filter((d) => d.date <= t);
   if (!days.length) return NextResponse.json({ error: "There is no history loaded yet. Load it on Setup first." }, { status: 400 });
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5", max_tokens: 900, system: SYSTEM, messages: [{ role: "user", content: `${buildPack(days, t)}\n\nQUESTION: ${q}` }] }),
-  });
-  if (!r.ok) return NextResponse.json({ error: `Claude API error ${r.status}: ${(await r.text()).slice(0, 300)}` }, { status: 502 });
-  const out = await r.json();
-  const text = (out.content || []).map((c: any) => c.text || "").join("");
-  let p: any;
-  try { p = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { return NextResponse.json({ error: "Couldn't read the answer. Try asking again." }, { status: 502 }); }
+  const res = await claudeJson({ system: SYSTEM, content: `${buildPack(days, t)}\n\nQUESTION: ${q}`, maxTokens: 2000, schema: { type: "object", required: ["answer", "days"], properties: {
+    answer: { type: "array", items: { type: "string" }, description: "One to three short paragraphs. The first states the answer with its number and date." },
+    days: { type: "array", items: { type: "object", required: ["date", "label"], properties: { date: { type: "string", description: "YYYY-MM-DD" }, label: { type: "string" } } } } } } });
+  if (!res.data) return NextResponse.json({ error: res.error }, { status: res.status || 502 });
+  const p: any = res.data;
   const clean = (s: any) => String(s || "").replace(/\s*\u2014\s*/g, ", ").trim();
   const have = new Set(days.map((d) => d.date));
   return NextResponse.json({

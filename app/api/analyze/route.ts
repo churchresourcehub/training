@@ -4,6 +4,7 @@ import { writeJson } from "@/lib/store";
 import { today, weekdayLong } from "@/lib/dates";
 import { sportOf } from "@/lib/plan";
 import { sumTotals, FEEL, type DayRead } from "@/lib/types";
+import { claudeJson } from "@/lib/claude";
 export const maxDuration = 60;
 
 const SYSTEM = `You read one day from a personal health and training log and explain to its owner what the numbers mean. The owner is an adult recreational triathlete who is rebuilding fitness after a long layoff, training toward a sprint triathlon and then an Olympic-distance race.
@@ -16,13 +17,12 @@ How to read the day:
 How to write:
 - Talk to the owner as "you". Plain words. No praise, no pep talk, no filler, no lists of three.
 - Never use em dashes. Do not invent any number that is not in the data.
-Return ONLY a JSON object: {"headline": "one sentence, under 90 characters, the main thing about this day", "body": ["2 to 4 short paragraphs"], "next": "one sentence on what to do with this, or an empty string if nothing follows from it"}`;
+Give a headline (one sentence, under 90 characters, the main thing about this day), a body of 2 to 4 short paragraphs, and "next": one sentence on what to do with this, or an empty string if nothing follows from it.`;
 
 const n = (v: number | undefined, d = 0) => (v == null ? "none" : v.toFixed(d));
 
 export async function POST(req: Request) {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return NextResponse.json({ error: "ANTHROPIC_API_KEY is not set in Vercel yet. See Setup." }, { status: 500 });
+  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "ANTHROPIC_API_KEY is not set in Vercel yet. See Setup." }, { status: 500 });
   const { date } = await req.json().catch(() => ({}));
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "") || date > today()) return NextResponse.json({ error: "Pick a day that has already happened." }, { status: 400 });
   const v = await dayView(date);
@@ -43,15 +43,11 @@ export async function POST(req: Request) {
   if (v.bundle.log?.feel || v.bundle.log?.note) L.push("", `Owner's own note: felt ${v.bundle.log.feel ? FEEL[v.bundle.log.feel].toLowerCase() : "unrated"}${v.bundle.log.note ? `. "${v.bundle.log.note}"` : ""}`);
   if ((v.bundle.log?.extras || []).length) L.push(`Optional routines done: ${v.bundle.log!.extras.map((x) => `${x.name} (${x.kind}, ${x.min} min)`).join(", ")}`);
 
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5", max_tokens: 1200, system: SYSTEM, messages: [{ role: "user", content: L.join("\n") }] }),
-  });
-  if (!r.ok) return NextResponse.json({ error: `Claude API error ${r.status}: ${(await r.text()).slice(0, 300)}` }, { status: 502 });
-  const out = await r.json();
-  const text = (out.content || []).map((c: any) => c.text || "").join("");
-  let p: any;
-  try { p = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { return NextResponse.json({ error: "Couldn't read the answer. Try again." }, { status: 502 }); }
+  const res = await claudeJson({ system: SYSTEM, content: L.join("\n"), maxTokens: 2000, schema: { type: "object", required: ["headline", "body", "next"], properties: {
+    headline: { type: "string", description: "One sentence, under 90 characters, the main thing about this day." }, body: { type: "array", items: { type: "string" }, description: "2 to 4 short paragraphs." },
+    next: { type: "string", description: "One sentence on what to do with this, or an empty string." } } } });
+  if (!res.data) return NextResponse.json({ error: res.error }, { status: res.status || 502 });
+  const p: any = res.data;
   const clean = (s: any) => String(s || "").replace(/\s*\u2014\s*/g, ", ").trim();
   const read: DayRead = { date, at: new Date().toISOString(), headline: clean(p.headline), body: (Array.isArray(p.body) ? p.body : [p.body]).map(clean).filter(Boolean), next: clean(p.next) || undefined };
   if (!read.headline && !read.body.length) return NextResponse.json({ error: "The answer came back empty. Try again." }, { status: 502 });
