@@ -1,6 +1,6 @@
-import { loadDays, loadSettings, configStatus, lastSync } from "@/lib/data";
+import { loadDays, loadSettings, configStatus, lastSync, loadMeasures } from "@/lib/data";
 import { today, lastNDays, addDays, weekday, weekdayLong, pretty, dayNum, daysUntil, mondayOf, hm } from "@/lib/dates";
-import { sumTotals, FEEL } from "@/lib/types";
+import { sumTotals, FEEL, SITES } from "@/lib/types";
 import { SESSIONS, WEEKS, RACES, PLAN_START, SEASON_END, weekOf, dayPlan, isOptionalDay, sportOf, color, label, report, type Report } from "@/lib/plan";
 import { Spark, Lane, StackBars, FuelBars } from "./charts";
 import { SportIcon, Check, Bowl } from "./icons";
@@ -16,7 +16,7 @@ export default async function Page() {
   const dates = lastNDays(56, t);
   const mon = mondayOf(t);
   const week = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
-  const [rows, settings, sync] = await Promise.all([loadDays([...dates, ...week.filter((d) => d > t)]), loadSettings(), lastSync()]);
+  const [rows, settings, sync, measures] = await Promise.all([loadDays([...dates, ...week.filter((d) => d > t)]), loadSettings(), lastSync(), loadMeasures()]);
   const by = Object.fromEntries(rows.map((r) => [r.date, r]));
   const T = by[t];
   const m = (date: string, k: string) => by[date]?.day?.metrics?.[k]?.value;
@@ -160,6 +160,14 @@ export default async function Page() {
             {trend("st", "Steps", "7-day average", "", 0, "var(--bike)", avg("steps", 7), series("steps").slice(-28))}
           </div>
           {!sync ? <p className="small mute" style={{ marginTop: 8 }}>These fill in after the first health sync. <a className="link" href="/setup">Set it up</a></p> : null}
+        </section>
+
+        <section className="panel">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><h2 className="head">Measurements</h2><a className="link small" href="/measure">{measures.length ? "Record or edit" : "Add yours"}</a></div>
+          {measures.length ? <div style={{ marginTop: 6 }}>{SITES.map(([k, name]) => { const have = measures.filter((e) => e.v[k] != null); if (!have.length) return null; const first = have[0], last = have[have.length - 1], d = last.v[k] - first.v[k];
+            return <div className="num" key={k}><div className="k">{name}<small>{have.length > 1 ? `${Math.abs(d) < 0.05 ? "Unchanged" : `${d < 0 ? "Down" : "Up"} ${+Math.abs(d).toFixed(2)} in`} since ${pretty(first.date)}, ${first.date.slice(0, 4)}` : "One reading so far"}, last measured {pretty(last.date)}, {last.date.slice(0, 4)}</small></div>
+              <div className="bib v">{+last.v[k].toFixed(2)}<small>in</small></div></div>; })}</div>
+            : <p className="mute" style={{ marginTop: 8 }}>Waist, hips, chest, bicep, thigh and neck. No app syncs these, so you enter them here.</p>}
         </section>
 
         <section className="panel">

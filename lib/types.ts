@@ -23,3 +23,8 @@ export const FEEL = ["", "Rough", "Hard", "Okay", "Good", "Great"];
 export function sumTotals(es: FoodEntry[]): Totals {
   return es.reduce((a, e) => { const s = e.scale ?? 1; return { kcal: a.kcal + e.totals.kcal * s, protein: a.protein + e.totals.protein * s, carbs: a.carbs + e.totals.carbs * s, fat: a.fat + e.totals.fat * s, fiber: a.fiber + (e.totals.fiber || 0) * s }; }, { ...ZERO });
 }
+
+// Tape-measure readings, entered by hand. Nothing syncs these: Apple Health has no slot for most of them.
+export const SITES: [string, string][] = [["waist", "Waist"], ["hips", "Hips"], ["chest", "Chest"], ["bicep", "Bicep"], ["thigh", "Thigh"], ["neck", "Neck"]];
+export type Measure = { date: string; v: Record<string, number> };
+export type MeasureDoc = { entries: Measure[] };

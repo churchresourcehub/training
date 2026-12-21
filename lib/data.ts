@@ -1,5 +1,5 @@
 import { readJson } from "./store";
-import type { DayDoc, FoodDoc, DayLog, Settings, YearDoc, DayRead } from "./types";
+import type { DayDoc, FoodDoc, DayLog, Settings, YearDoc, DayRead, Measure, MeasureDoc } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
 import { DEMO, demoDay, demoFood, demoLog } from "./demo";
 import { settleDay } from "./clean";
@@ -74,4 +74,9 @@ export async function lastRejected(): Promise<{ at: string; reason: string } | n
 export async function lastKnock(): Promise<{ at: string; bytes: number } | null> {
   if (DEMO) return null;
   return safe<any>("raw/knock.json");
+}
+
+export async function loadMeasures(): Promise<Measure[]> {
+  if (DEMO) return [];
+  return ((await safe<MeasureDoc>("measure.json"))?.entries || []).sort((a, b) => a.date.localeCompare(b.date));
 }
