@@ -12,7 +12,7 @@ export const METRICS: { key: string; label: string; unit: string; digits: number
   { key: "hrv", label: "Heart rate variability", unit: "ms", digits: 0 }, { key: "vo2max", label: "VO2 max", unit: "", digits: 1, sparse: true },
   { key: "hr", label: "Average heart rate", unit: "bpm", digits: 0 }, { key: "walkHr", label: "Walking heart rate", unit: "bpm", digits: 0 },
   { key: "respRate", label: "Breathing rate", unit: "per min", digits: 1 }, { key: "hrRecovery", label: "Heart rate recovery", unit: "bpm", digits: 0, sparse: true },
-  { key: "steps", label: "Steps", unit: "", digits: 0 }, { key: "exerciseMin", label: "Exercise minutes", unit: "min", digits: 0 },
+  { key: "totalKcal", label: "Calories burned, whole day", unit: "kcal", digits: 0 }, { key: "steps", label: "Steps", unit: "", digits: 0 }, { key: "exerciseMin", label: "Exercise minutes", unit: "min", digits: 0 },
   { key: "activeKcal", label: "Active calories", unit: "kcal", digits: 0 }, { key: "basalKcal", label: "Resting calories", unit: "kcal", digits: 0 },
   { key: "walkRunDist", label: "Walking and running", unit: "mi", digits: 1 }, { key: "cycleDist", label: "Cycling", unit: "mi", digits: 1 },
   { key: "swimDist", label: "Swimming", unit: "yd", digits: 0 }, { key: "flights", label: "Flights climbed", unit: "", digits: 0 },

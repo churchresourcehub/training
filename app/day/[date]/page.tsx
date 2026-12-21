@@ -32,6 +32,7 @@ export default async function Day({ params }: { params: Promise<{ date: string }
   const [v, read] = await Promise.all([dayView(date), loadRead(date)]);
   const food = v.bundle.food?.entries || [], totals = sumTotals(food), log = v.bundle.log;
   const shown = v.workouts.filter((w) => w.durationMin >= 1); // watch transitions and mis-taps record as zero-minute workouts
+  const burn = v.stats.find((s) => s.key === "totalKcal"), active = v.stats.find((s) => s.key === "activeKcal"), wkKcal = shown.reduce((a, w) => a + (w.kcal || 0), 0);
   const planned = v.reports.filter((r) => r.status !== "done" || r.manual);
   const hasData = v.stats.length > 0 || v.workouts.length > 0 || food.length > 0;
   const body = v.stats.filter((s) => ["weight", "bodyFat", "leanMass", "bmi", "waist"].includes(s.key));
@@ -53,6 +54,12 @@ export default async function Day({ params }: { params: Promise<{ date: string }
       <div>
         <Read date={date} initial={read} ready={cfg.anthropic} hasData={hasData} key={date} />
         <section className="panel"><h2 className="head">Training</h2>
+          {burn || wkKcal ? <div className="macros" style={{ marginTop: 10 }}>
+            {burn ? <div><b className="bib">{f(burn.value)}</b>kcal burned, whole day</div> : null}
+            {active ? <div><b className="bib">{f(active.value)}</b>from moving</div> : null}
+            {wkKcal ? <div><b className="bib">{f(wkKcal)}</b>in {shown.filter((w) => w.kcal).length === 1 ? "the workout" : "workouts"}</div> : null}
+          </div> : null}
+          {burn && date === t ? <p className="small mute" style={{ marginTop: 6 }}>Today's total is still climbing.</p> : null}
           <div style={{ marginTop: 14 }}>
             {shown.map((w) => { const sp = sportOf(w); return (<div className="slab" key={w.id}>
               <div className="block" style={{ background: color(sp) }}><SportIcon sport={sp} /><div><div className="bib">{w.durationMin}</div><small>min</small></div></div>

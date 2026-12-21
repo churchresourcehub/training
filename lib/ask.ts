@@ -58,7 +58,7 @@ export function buildPack(days: DayDoc[], today: string): string {
   const i0 = Date.parse((days[0]?.date || today) + "T12:00:00Z");
   const series = (k: string, min = 0) => { let p = days.map((d) => [Math.round((Date.parse(d.date + "T12:00:00Z") - i0) / 86400000), d.metrics[k]?.value] as [number, number]).filter((x) => x[1] != null && x[1] > min);
     if (SPIKE[k]) p = despike(p, SPIKE[k]); return p.map(([i, v]) => ({ date: new Date(i0 + i * 86400000).toISOString().slice(0, 10), v })); };
-  const M: [string, string, number, number][] = [["x:garmin_load_acute", "Garmin 7-day load", 0, 0], ["x:garmin_training_readiness", "Training readiness", 0, 0], ["x:garmin_body_battery_high", "Body Battery high", 0, 0], ["x:garmin_stress_avg", "Stress avg", 0, 0], ["weight", "Weight lb", 1, 0], ["bodyFat", "Body fat %", 1, 0], ["leanMass", "Lean mass lb", 1, 0], ["restingHr", "Resting HR", 0, 0], ["hrv", "HRV ms", 0, 0], ["sleep", "Sleep h", 1, 2], ["vo2max", "VO2 max", 1, 0], ["steps", "Steps", 0, 0]];
+  const M: [string, string, number, number][] = [["x:garmin_load_acute", "Garmin 7-day load", 0, 0], ["x:garmin_training_readiness", "Training readiness", 0, 0], ["x:garmin_body_battery_high", "Body Battery high", 0, 0], ["x:garmin_stress_avg", "Stress avg", 0, 0], ["totalKcal", "Kcal burned per day", 0, 0], ["weight", "Weight lb", 1, 0], ["bodyFat", "Body fat %", 1, 0], ["leanMass", "Lean mass lb", 1, 0], ["restingHr", "Resting HR", 0, 0], ["hrv", "HRV ms", 0, 0], ["sleep", "Sleep h", 1, 2], ["vo2max", "VO2 max", 1, 0], ["steps", "Steps", 0, 0]];
   const S = Object.fromEntries(M.map(([k, , , min]) => [k, series(k, min)]));
   L.push("", "BODY AND RECOVERY, ALL-TIME (stray scale readings and nights under 2 h left out): measure, readings, first, latest, lowest, highest");
   for (const [k, label, d] of M) { const p = S[k]; if (!p.length) continue; const lo = p.reduce((a, x) => (x.v < a.v ? x : a)), hi = p.reduce((a, x) => (x.v > a.v ? x : a)), f = p[0], l = p[p.length - 1];
@@ -66,6 +66,7 @@ export function buildPack(days: DayDoc[], today: string): string {
   const months = [...new Set(M.flatMap(([k]) => S[k].map((x) => x.date.slice(0, 7))))].sort();
   L.push("", `MONTHLY AVERAGES (blank = nothing recorded): month, ${M.map((m) => m[1]).join(", ")}`,
     ...months.map((mo) => `${mo}, ${M.map(([k, , d]) => { const v = S[k].filter((x) => x.date.startsWith(mo)).map((x) => x.v); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(d) : ""; }).join(", ")}`));
+  if (S.totalKcal.length) L.push("", "MOST CALORIES BURNED IN A WHOLE DAY (movement plus resting), TOP 8", ...top(S.totalKcal, (x) => x.v, 8).map((x) => `${x.date}, ${Math.round(x.v)}`));
   L.push("", "MOST STEPS, TOP 5 DAYS", ...top(S.steps, (x) => x.v, 5).map((x) => `${x.date}, ${Math.round(x.v)}`));
 
   L.push("", "EVERY WORKOUT, NEWEST FIRST: date, start, kind, name, min, distance, avg HR, max HR, kcal, ft climbed, Garmin load, mile splits if recorded",

@@ -47,5 +47,9 @@ export function fillFromGarmin(m: Mt) {
   const steps = g("steps"); if (steps && steps > (m.steps?.value || 0)) m.steps = { value: steps, unit: "count" };
   const fill = (key: string, v: number | undefined, unit: string) => { if (v != null && v > 0 && !m[key]) m[key] = { value: v, unit }; };
   fill("restingHr", g("resting_hr"), "count/min"); fill("activeKcal", g("active_kcal"), "kcal"); fill("weight", g("weight"), "lb"); fill("vo2max", g("vo2max"), "");
+  // Calories burned over the whole day: movement plus what the body burns at rest. Apple gives the two halves, Garmin gives the total.
+  const act = m.activeKcal?.value, rest = m.basalKcal?.value, gt = g("total_kcal");
+  const burn = act && rest ? act + rest : gt && gt > 800 ? gt : undefined;
+  if (burn) m.totalKcal = { value: Math.round(burn), unit: "kcal" };
   const sl = g("sleep_h"); if (sl && sl > 0 && !m.sleep) m.sleep = { value: sl, unit: "hr", extra: { deep: g("sleep_deep_h") || 0, rem: g("sleep_rem_h") || 0, core: g("sleep_light_h") || 0, awake: g("sleep_awake_h") || 0, inBed: 0 } };
 }
