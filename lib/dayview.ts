@@ -16,8 +16,18 @@ export const METRICS: { key: string; label: string; unit: string; digits: number
   { key: "activeKcal", label: "Active calories", unit: "kcal", digits: 0 }, { key: "basalKcal", label: "Resting calories", unit: "kcal", digits: 0 },
   { key: "walkRunDist", label: "Walking and running", unit: "mi", digits: 1 }, { key: "cycleDist", label: "Cycling", unit: "mi", digits: 1 },
   { key: "swimDist", label: "Swimming", unit: "yd", digits: 0 }, { key: "flights", label: "Flights climbed", unit: "", digits: 0 },
+  // Garmin's own scores
+  { key: "x:garmin_training_readiness", label: "Training readiness", unit: "of 100", digits: 0 }, { key: "x:garmin_body_battery_high", label: "Body Battery, high", unit: "", digits: 0 },
+  { key: "x:garmin_body_battery_low", label: "Body Battery, low", unit: "", digits: 0 }, { key: "x:garmin_stress_avg", label: "Stress, day average", unit: "of 100", digits: 0 },
+  { key: "x:garmin_sleep_score", label: "Sleep score", unit: "of 100", digits: 0 }, { key: "x:garmin_load_acute", label: "Training load, last 7 days", unit: "", digits: 0 },
+  { key: "x:garmin_load_chronic", label: "Training load, 4-week norm", unit: "", digits: 0, sparse: true }, { key: "x:garmin_intensity_min", label: "Intensity minutes", unit: "min", digits: 0 },
 ];
-export type Stat = { key: string; label: string; unit: string; digits: number; value: number; extra?: Record<string, number>; avg30?: number; prev?: { value: number; date: string } };
+export const GARMIN_KEYS = METRICS.filter((m) => m.key.startsWith("x:garmin_")).map((m) => m.key);
+// Garmin numbers that already show up above under their plain name, or that read badly as a bare number.
+const HIDE = /^x:garmin_(steps|resting_hr|sleep_|active_kcal|total_kcal|weight|vo2max|distance_mi|floors|min_hr|max_hr|load_ratio)/;
+const RACE: Record<string, string> = { "x:garmin_race_5k_s": "Predicted 5K", "x:garmin_race_10k_s": "Predicted 10K", "x:garmin_race_half_s": "Predicted half marathon", "x:garmin_race_marathon_s": "Predicted marathon" };
+const clock = (sec: number) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.round(sec % 60); return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`; };
+export type Stat = { key: string; label: string; unit: string; digits: number; value: number; text?: string; extra?: Record<string, number>; avg30?: number; prev?: { value: number; date: string } };
 
 // One day with enough of the days before it to say what is normal for you.
 export async function dayView(date: string) {
@@ -35,9 +45,10 @@ export async function dayView(date: string) {
   // Everything else Apple Health recorded that day, which the hub keeps but has no chart for.
   const pretty = (n: string) => { const t = n.replace(/^x:/, "").replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
   const unitOf = (u = "") => (u === "count" ? "" : u === "count/min" ? "per min" : u === "dBASPL" ? "dB" : u);
-  const others: Stat[] = Object.entries(bundle.day?.metrics || {}).filter(([k, m]) => k.startsWith("x:") && Number.isFinite(m.value)).sort(([a], [b]) => a.localeCompare(b)).map(([k, m]) => {
+  const others: Stat[] = Object.entries(bundle.day?.metrics || {}).filter(([k, m]) => k.startsWith("x:") && Number.isFinite(m.value) && !GARMIN_KEYS.includes(k) && !HIDE.test(k)).sort(([a], [b]) => a.localeCompare(b)).map(([k, m]) => {
     const v = before.slice(-30).map((d) => d.metrics[k]?.value).filter((x): x is number => x != null);
-    return { key: k, label: pretty(k), unit: unitOf(m.unit), digits: Number.isInteger(m.value) || Math.abs(m.value) >= 100 ? 0 : Math.abs(m.value) < 1 ? 2 : 1, value: m.value, avg30: v.length >= 5 ? v.reduce((a, b) => a + b, 0) / v.length : undefined };
+    if (RACE[k]) return { key: k, label: RACE[k], unit: "", digits: 0, value: m.value, text: clock(m.value) };
+    return { key: k, label: pretty(k.replace("garmin_", "")), unit: unitOf(m.unit), digits: Number.isInteger(m.value) || Math.abs(m.value) >= 100 ? 0 : Math.abs(m.value) < 1 ? 2 : 1, value: m.value, avg30: v.length >= 5 ? v.reduce((a, b) => a + b, 0) / v.length : undefined };
   });
   const workouts = bundle.day?.workouts || [];
   const reports: Report[] = SESSIONS.filter((s) => s.date === date).map((s) => report(s, workouts, bundle.log, t));

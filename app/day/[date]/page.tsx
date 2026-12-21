@@ -35,14 +35,14 @@ export default async function Day({ params }: { params: Promise<{ date: string }
   const planned = v.reports.filter((r) => r.status !== "done" || r.manual);
   const hasData = v.stats.length > 0 || v.workouts.length > 0 || food.length > 0;
   const body = v.stats.filter((s) => ["weight", "bodyFat", "leanMass", "bmi", "waist"].includes(s.key));
-  const rest = v.stats.filter((s) => ["sleep", "restingHr", "hrv", "vo2max", "hr", "walkHr", "respRate", "hrRecovery"].includes(s.key));
+  const rest = v.stats.filter((s) => (["sleep", "restingHr", "hrv", "vo2max", "hr", "walkHr", "respRate", "hrRecovery"].includes(s.key) || (s.key.startsWith("x:garmin_") && s.key !== "x:garmin_intensity_min")));
   const move = v.stats.filter((s) => !body.includes(s) && !rest.includes(s));
   const Rows = ({ title, items }: { title: string; items: Stat[] }) => items.length ? (<section className="panel"><h2 className="head">{title}</h2>
     <div style={{ marginTop: 4 }}>{items.map((s) => <div className="num" key={s.key}><div className="k">{s.label}{versus(s) ? <small>{versus(s)}</small> : null}
         {s.key === "sleep" && s.extra && s.extra.deep + s.extra.rem + s.extra.core > 0 ? <><span className="split" style={{ marginTop: 8 }} aria-hidden="true"><i style={{ width: `${(s.extra.deep / s.value) * 100}%`, background: "#6f5fe0" }} /><i style={{ width: `${(s.extra.core / s.value) * 100}%`, background: "var(--rest)" }} /><i style={{ width: `${(s.extra.rem / s.value) * 100}%`, background: "var(--swim)" }} /></span>
           <small>Deep {f(s.extra.deep, 1)} h, core {f(s.extra.core, 1)} h, REM {f(s.extra.rem, 1)} h{s.extra.awake ? `, awake ${f(s.extra.awake * 60)} min` : ""}</small></> : null}
         {s.key === "hr" && s.extra ? <small>Ranged from {s.extra.min} to {s.extra.max}</small> : null}</div>
-      <div className="bib v">{f(s.value, s.digits)}<small>{s.unit}</small></div></div>)}</div></section>) : null;
+      <div className="bib v">{s.text || f(s.value, s.digits)}<small>{s.unit}</small></div></div>)}</div></section>) : null;
 
   return (<main className="shell">
     <div className="dayhead">
@@ -58,7 +58,7 @@ export default async function Day({ params }: { params: Promise<{ date: string }
               <div className="block" style={{ background: color(sp) }}><SportIcon sport={sp} /><div><div className="bib">{w.durationMin}</div><small>min</small></div></div>
               <div className="what"><h3>{w.name}</h3>
                 <p style={{ color: "var(--foam)" }}>{[w.distance ? `${f(w.distance, w.distanceUnit === "yd" ? 0 : 2)} ${w.distanceUnit}` : null, pace(w.durationMin, w.distance || 0, sp), w.kcal ? `${f(w.kcal)} kcal` : null].filter(Boolean).join(", ") || "No distance recorded"}</p>
-                <p>{[w.avgHr ? `Heart rate averaged ${w.avgHr}` : null, w.maxHr ? `peaked at ${w.maxHr}` : null, w.elevFt ? `${f(w.elevFt)} ft of climbing` : null, `started ${clock(w.start)}`].filter(Boolean).join(", ")}</p>
+                <p>{[w.avgHr ? `Heart rate averaged ${w.avgHr}` : null, w.maxHr ? `peaked at ${w.maxHr}` : null, w.elevFt ? `${f(w.elevFt)} ft of climbing` : null, w.load ? `training load ${w.load}` : null, w.te ? `aerobic effect ${f(w.te, 1)} of 5` : null, w.place ? `in ${w.place}` : null, `started ${clock(w.start)}`].filter(Boolean).join(", ")}</p>
                 {w.splits?.length ? <details className="splits" open={sp === "Run"}><summary>Mile splits</summary>
                   <div className="sp-grid">{w.splits.map(([sec, mi, hr], k) => { const full = mi >= 0.97; const per = sec / mi; return <div key={k} className="sp"><span className="mute">{full ? `Mile ${k + 1}` : `Last ${f(mi, 2)} mi`}</span>
                     <b>{sp === "Bike" ? `${f(mi / (sec / 3600), 1)} mph` : `${Math.floor((full ? sec : per) / 60)}:${String(Math.round((full ? sec : per) % 60)).padStart(2, "0")}`}</b><span className="mute">{!full && sp !== "Bike" ? "pace" : ""}{hr ? ` ${hr} bpm` : ""}</span></div>; })}</div></details> : null}</div></div>); })}

@@ -16,7 +16,7 @@ export const SEASON_END = "2027-09-26";
 export function weekOf(date: string) { return [...WEEKS].reverse().find((w) => w.start <= date) || null; }
 export function dayPlan(date: string) { return ALL.filter((s) => s.date === date); }
 export function isOptionalDay(date: string) { return ALL.some((s) => s.date === date && s.sport === "Optional"); }
-export function sportOf(w: Workout): string { return sportOfName(w.name); }
+export function sportOf(w: Workout): string { return w.kind || sportOfName(w.name); }
 export function color(sport: string) {
   return ({ Swim: "var(--swim)", Bike: "var(--bike)", Run: "var(--run)", Brick: "var(--bike)", RACE: "var(--foam)", Strength: "var(--lift)", HIIT: "var(--rest)", Stretch: "var(--fuel)", Walk: "var(--walk)" } as Record<string, string>)[sport] || "var(--lift)";
 }

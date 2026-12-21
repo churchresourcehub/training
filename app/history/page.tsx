@@ -5,7 +5,7 @@ import { despike, SPIKE } from "@/lib/clean";
 import HistoryClient, { type Hist } from "./client";
 export const dynamic = "force-dynamic";
 
-const KEYS = ["weight", "bodyFat", "leanMass", "bmi", "restingHr", "hrv", "sleep", "vo2max", "steps"];
+const KEYS = ["weight", "bodyFat", "leanMass", "bmi", "restingHr", "hrv", "sleep", "vo2max", "steps", "x:garmin_load_acute", "x:garmin_training_readiness", "x:garmin_body_battery_high", "x:garmin_stress_avg"];
 const idx = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000);
 
 export default async function History() {

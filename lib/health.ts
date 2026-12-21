@@ -69,7 +69,7 @@ export function parsePayload(body: any) {
   for (const w of root.workouts || []) {
     const d = dateOf(w.start || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
     seen++;
-    const name = String(w.name || "Workout"), swim = sportOfName(name) === "Swim";
+    const name = String(w.name || "Workout"), kind = typeof w.hubKind === "string" ? w.hubKind : undefined, swim = (kind || sportOfName(name)) === "Swim";
     const dur = num(w.duration), span = (ms(w.end) - ms(w.start)) / 60000;
     const durationMin = dur !== undefined ? dur / 60 : Number.isFinite(span) ? span : 0;
     const energy = num(w.activeEnergyBurned) !== undefined ? w.activeEnergyBurned : w.totalEnergy;
@@ -82,6 +82,8 @@ export function parsePayload(body: any) {
     if (el) out.elevFt = Math.round(String(w.elevationUp?.units || "m").toLowerCase() === "ft" ? el : el * 3.28084);
     if (w.location) out.indoor = /indoor/i.test(String(w.location));
     const sp = mileSplits(w); if (sp && !swim) out.splits = sp;
+    if (kind) out.kind = kind; if (num(w.hubLoad)) out.load = Math.round(num(w.hubLoad)!); if (num(w.hubTE)) out.te = num(w.hubTE);
+    if (w.hubPlace) out.place = String(w.hubPlace).slice(0, 60); if (w.hubSrc) out.src = String(w.hubSrc).slice(0, 12);
     slot(d).workouts.push(out);
   }
   return { byDate, seen };

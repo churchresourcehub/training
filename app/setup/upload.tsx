@@ -26,7 +26,7 @@ export default function Upload() {
       // Workouts carry GPS routes and second-by-second heart rate. Only the summary fields are sent.
       const obj = (x: any) => (x && !Array.isArray(x) && typeof x === "object" ? { qty: x.qty, units: x.units } : undefined);
       for (const w of d.workouts || []) { const y = yr(w.start); if (!/^\d{4}$/.test(y)) continue;
-        slot(y).workouts.push({ id: w.id, name: w.name, start: w.start, end: w.end, duration: w.duration, location: w.location, distance: obj(w.distance), activeEnergyBurned: obj(w.activeEnergyBurned), totalEnergy: obj(w.totalEnergy), avgHeartRate: obj(w.avgHeartRate), maxHeartRate: obj(w.maxHeartRate), elevationUp: obj(w.elevationUp), hubSplits: mileSplits(w) }); }
+        slot(y).workouts.push({ id: w.id, name: w.name, start: w.start, end: w.end, duration: w.duration, location: w.location, distance: obj(w.distance), activeEnergyBurned: obj(w.activeEnergyBurned), totalEnergy: obj(w.totalEnergy), avgHeartRate: obj(w.avgHeartRate), maxHeartRate: obj(w.maxHeartRate), elevationUp: obj(w.elevationUp), hubSplits: mileSplits(w), hubKind: w.hubKind, hubLoad: w.hubLoad, hubTE: w.hubTE, hubPlace: w.hubPlace, hubSrc: w.hubSrc }); }
       if (!years.size) throw new Error("Nothing the hub tracks was in that file.");
       const order = [...years.keys()].sort(); let points = 0, days = 0, first = "9999", last = "0000";
       for (const part of years.values()) { for (const m of part.metrics.values()) for (const p of m.data) { const d = String(p.date || "").slice(0, 10); if (d < first) first = d; if (d > last) last = d; }

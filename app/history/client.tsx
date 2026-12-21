@@ -54,6 +54,12 @@ export default function HistoryClient({ h }: { h: Hist }) {
         {card("sleep", "Sleep", "h", "var(--rest)", 1, "Nights under 2 hours are treated as partial tracking and left out.")}
         {card("vo2max", "VO2 max", "", "var(--swim)", 1)}
         {card("steps", "Steps", "", "var(--bike)", 0)}
+        {(h.series["x:garmin_load_acute"] || []).length ? <>
+          {card("x:garmin_load_acute", "Training load, 7 days", "", "var(--run)", 0, "From Garmin.")}
+          {card("x:garmin_training_readiness", "Training readiness", "", "var(--fuel)", 0, "From Garmin.")}
+          {card("x:garmin_body_battery_high", "Body Battery, daily high", "", "var(--swim)", 0, "From Garmin.")}
+          {card("x:garmin_stress_avg", "Stress, day average", "", "var(--rest)", 0, "From Garmin.")}
+        </> : null}
       </div>
     </div>
   </>);
