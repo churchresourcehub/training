@@ -8,7 +8,7 @@ export const SPIKE: Record<string, number> = { weight: 0.06, bodyFat: 0.25, lean
 // Apple Health often holds the same workout twice (the watch and Garmin Connect both write it), and a triathlon
 // arrives as one wrapper workout plus its legs. Counting all of that doubles the hours, so the record is tidied on the way out of storage.
 import { sportOfName } from "./sport";
-type Wk = { name: string; start: string; durationMin: number; distance?: number; distanceUnit?: string; avgHr?: number; maxHr?: number; kcal?: number; elevFt?: number; splits?: unknown; load?: number; te?: number; place?: string };
+type Wk = { name: string; start: string; durationMin: number; distance?: number; distanceUnit?: string; avgHr?: number; maxHr?: number; kcal?: number; elevFt?: number; splits?: unknown; load?: number; te?: number; place?: string; steps?: number };
 const at = (s: string) => Date.parse(String(s || "").replace(" ", "T").replace(/ ([+-]\d{2})(\d{2})$/, "$1:$2"));
 const group = (w: Wk & { kind?: string }) => w.kind || sportOfName(w.name);
 export function tidyWorkouts<T extends Wk>(ws: T[]): T[] {
@@ -28,7 +28,7 @@ export function tidyWorkouts<T extends Wk>(ws: T[]): T[] {
       return hrs >= 0.9 && hrs <= 4.1 && Math.abs(hrs - Math.round(hrs)) <= 0.04 && Math.abs(k.durationMin - w.durationMin) <= 1 && w.durationMin >= 10 && sameDist && !!(k.distance || w.distance); });
     if (!twin) { kept.push({ ...w }); continue; }
     // Keep the richer copy, and take from the other whatever it alone recorded (the watch's mile splits, Garmin's load).
-    for (const k of ["splits", "distance", "distanceUnit", "avgHr", "maxHr", "kcal", "elevFt", "load", "te", "place"] as const) if ((twin as any)[k] == null && (w as any)[k] != null) (twin as any)[k] = (w as any)[k];
+    for (const k of ["splits", "distance", "distanceUnit", "avgHr", "maxHr", "kcal", "elevFt", "load", "te", "place", "steps"] as const) if ((twin as any)[k] == null && (w as any)[k] != null) (twin as any)[k] = (w as any)[k];
   }
   const out = kept.filter((c) => {
     const a = at(c.start) - 120000, b = at(c.start) + c.durationMin * 60000 + 120000;
@@ -47,9 +47,24 @@ export function fillFromGarmin(m: Mt) {
   const steps = g("steps"); if (steps && steps > (m.steps?.value || 0)) m.steps = { value: steps, unit: "count" };
   const fill = (key: string, v: number | undefined, unit: string) => { if (v != null && v > 0 && !m[key]) m[key] = { value: v, unit }; };
   fill("restingHr", g("resting_hr"), "count/min"); fill("activeKcal", g("active_kcal"), "kcal"); fill("weight", g("weight"), "lb"); fill("vo2max", g("vo2max"), "");
-  // Calories burned over the whole day: movement plus what the body burns at rest. Apple gives the two halves, Garmin gives the total.
-  const act = m.activeKcal?.value, rest = m.basalKcal?.value, gt = g("total_kcal");
-  const burn = act && rest ? act + rest : gt && gt > 800 ? gt : undefined;
-  if (burn) m.totalKcal = { value: Math.round(burn), unit: "kcal" };
   const sl = g("sleep_h"); if (sl && sl > 0 && !m.sleep) m.sleep = { value: sl, unit: "hr", extra: { deep: g("sleep_deep_h") || 0, rem: g("sleep_rem_h") || 0, core: g("sleep_light_h") || 0, awake: g("sleep_awake_h") || 0, inBed: 0 } };
+}
+
+// A day's totals can never be smaller than what its own workouts add up to. On race days the phone stayed in a bag and the
+// daily tracker wasn't worn, so the day says half a mile while the workouts hold a marathon. This lifts the day to match.
+export function settleDay(d: { metrics: Mt; workouts: (Wk & { kind?: string })[] }) {
+  d.workouts = tidyWorkouts(d.workouts);
+  const m = d.metrics; fillFromGarmin(m);
+  const sum = (pick: (w: Wk & { kind?: string }) => number | undefined, groups?: string[]) => d.workouts.filter((w) => !groups || groups.includes(group(w))).reduce((a, w) => a + (pick(w) || 0), 0);
+  const lift = (key: string, v: number, unit: string, round = (x: number) => Math.round(x * 100) / 100) => { if (v > (m[key]?.value || 0)) m[key] = { ...(m[key] || {}), value: round(v), unit }; };
+  lift("walkRunDist", sum((w) => (w.distanceUnit === "mi" ? w.distance : 0), ["Run", "Walk"]), "mi");
+  lift("cycleDist", sum((w) => (w.distanceUnit === "mi" ? w.distance : 0), ["Bike"]), "mi");
+  lift("swimDist", sum((w) => (w.distanceUnit === "yd" ? w.distance : 0), ["Swim"]), "yd", Math.round);
+  lift("steps", sum((w) => w.steps), "count", Math.round);
+  lift("exerciseMin", sum((w) => w.durationMin), "min", Math.round);
+  const wk = sum((w) => w.kcal); lift("activeKcal", wk, "kcal", Math.round);
+  // Whole-day burn is movement plus resting burn. It is only shown when the resting part is known.
+  const g = (k: string) => m[`x:garmin_${k}`]?.value, act = m.activeKcal?.value, gt = g("total_kcal"), ga = g("active_kcal");
+  const rest = m.basalKcal?.value || (gt && ga && gt - ga > 800 ? gt - ga : undefined);
+  if (act && rest) m.totalKcal = { value: Math.round(act + rest), unit: "kcal" };
 }

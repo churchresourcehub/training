@@ -83,7 +83,7 @@ export function parsePayload(body: any) {
     if (w.location) out.indoor = /indoor/i.test(String(w.location));
     const sp = mileSplits(w); if (sp && !swim) out.splits = sp;
     if (kind) out.kind = kind; if (num(w.hubLoad)) out.load = Math.round(num(w.hubLoad)!); if (num(w.hubTE)) out.te = num(w.hubTE);
-    if (w.hubPlace) out.place = String(w.hubPlace).slice(0, 60); if (w.hubSrc) out.src = String(w.hubSrc).slice(0, 12);
+    if (w.hubPlace) out.place = String(w.hubPlace).slice(0, 60); if (w.hubSrc) out.src = String(w.hubSrc).slice(0, 12); if (num(w.hubSteps)) out.steps = Math.round(num(w.hubSteps)!);
     slot(d).workouts.push(out);
   }
   return { byDate, seen };

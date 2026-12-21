@@ -2,14 +2,14 @@ import { readJson } from "./store";
 import type { DayDoc, FoodDoc, DayLog, Settings, YearDoc, DayRead } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
 import { DEMO, demoDay, demoFood, demoLog } from "./demo";
-import { tidyWorkouts, fillFromGarmin } from "./clean";
+import { settleDay } from "./clean";
 
 export type DayBundle = { date: string; day: DayDoc | null; food: FoodDoc | null; log: DayLog | null };
 const safe = <T,>(p: string) => readJson<T>(p).then((r) => r.data).catch(() => null);
 
 async function loadYears(years: string[]): Promise<Record<string, YearDoc | null>> {
   const docs = await Promise.all(years.map((y) => safe<YearDoc>(`y/${y}.json`)));
-  for (const doc of docs) if (doc) for (const d of Object.values(doc.days) as DayDoc[]) { d.workouts = tidyWorkouts(d.workouts); fillFromGarmin(d.metrics); }
+  for (const doc of docs) if (doc) for (const d of Object.values(doc.days) as DayDoc[]) settleDay(d);
   return Object.fromEntries(years.map((y, i) => [y, docs[i]]));
 }
 export async function loadDays(dates: string[]): Promise<DayBundle[]> {

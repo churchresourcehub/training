@@ -56,7 +56,7 @@ export default async function Day({ params }: { params: Promise<{ date: string }
         <section className="panel"><h2 className="head">Training</h2>
           {burn || wkKcal ? <div className="macros" style={{ marginTop: 10 }}>
             {burn ? <div><b className="bib">{f(burn.value)}</b>kcal burned, whole day</div> : null}
-            {active ? <div><b className="bib">{f(active.value)}</b>from moving</div> : null}
+            {active ? <div><b className="bib">{f(active.value)}</b>{burn ? "from moving" : "kcal from moving"}</div> : null}
             {wkKcal ? <div><b className="bib">{f(wkKcal)}</b>in {shown.filter((w) => w.kcal).length === 1 ? "the workout" : "workouts"}</div> : null}
           </div> : null}
           {burn && date === t ? <p className="small mute" style={{ marginTop: 6 }}>Today's total is still climbing.</p> : null}
@@ -65,7 +65,7 @@ export default async function Day({ params }: { params: Promise<{ date: string }
               <div className="block" style={{ background: color(sp) }}><SportIcon sport={sp} /><div><div className="bib">{w.durationMin}</div><small>min</small></div></div>
               <div className="what"><h3>{w.name}</h3>
                 <p style={{ color: "var(--foam)" }}>{[w.distance ? `${f(w.distance, w.distanceUnit === "yd" ? 0 : 2)} ${w.distanceUnit}` : null, pace(w.durationMin, w.distance || 0, sp), w.kcal ? `${f(w.kcal)} kcal` : null].filter(Boolean).join(", ") || "No distance recorded"}</p>
-                <p>{[w.avgHr ? `Heart rate averaged ${w.avgHr}` : null, w.maxHr ? `peaked at ${w.maxHr}` : null, w.elevFt ? `${f(w.elevFt)} ft of climbing` : null, w.load ? `training load ${w.load}` : null, w.te ? `aerobic effect ${f(w.te, 1)} of 5` : null, w.place ? `in ${w.place}` : null, `started ${clock(w.start)}`].filter(Boolean).join(", ")}</p>
+                <p>{[w.avgHr ? `Heart rate averaged ${w.avgHr}` : null, w.maxHr ? `peaked at ${w.maxHr}` : null, w.elevFt ? `${f(w.elevFt)} ft of climbing` : null, w.load ? `training load ${w.load}` : null, w.te ? `aerobic effect ${f(w.te, 1)} of 5` : null, w.place ? `in ${w.place}` : null, w.steps ? `${f(w.steps)} steps` : null, `started ${clock(w.start)}`].filter(Boolean).join(", ")}</p>
                 {w.splits?.length ? <details className="splits" open={sp === "Run"}><summary>Mile splits</summary>
                   <div className="sp-grid">{w.splits.map(([sec, mi, hr], k) => { const full = mi >= 0.97; const per = sec / mi; return <div key={k} className="sp"><span className="mute">{full ? `Mile ${k + 1}` : `Last ${f(mi, 2)} mi`}</span>
                     <b>{sp === "Bike" ? `${f(mi / (sec / 3600), 1)} mph` : `${Math.floor((full ? sec : per) / 60)}:${String(Math.round((full ? sec : per) % 60)).padStart(2, "0")}`}</b><span className="mute">{!full && sp !== "Bike" ? "pace" : ""}{hr ? ` ${hr} bpm` : ""}</span></div>; })}</div></details> : null}</div></div>); })}

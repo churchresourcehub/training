@@ -3,7 +3,7 @@ export type Workout = { id: string; name: string; start: string; durationMin: nu
   // mile splits when the watch recorded them: [seconds, miles covered (1 for a full mile), average heart rate or 0]
   splits?: [number, number, number][];
   // From a Garmin export: the sport Garmin filed it under, its training load and aerobic effect, and where it was.
-  kind?: string; load?: number; te?: number; place?: string; src?: string };
+  kind?: string; load?: number; te?: number; place?: string; src?: string; steps?: number };
 export type DayDoc = { date: string; metrics: Record<string, Metric>; workouts: Workout[]; updatedAt?: string };
 // Health data is stored one file per year, so ten years of history is ten reads instead of thousands.
 export type YearDoc = { year: string; days: Record<string, DayDoc> };
