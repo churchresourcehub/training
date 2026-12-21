@@ -9,7 +9,7 @@ const safe = <T,>(p: string) => readJson<T>(p).then((r) => r.data).catch(() => n
 
 async function loadYears(years: string[]): Promise<Record<string, YearDoc | null>> {
   const docs = await Promise.all(years.map((y) => safe<YearDoc>(`y/${y}.json`)));
-  for (const doc of docs) if (doc) for (const d of Object.values(doc.days)) d.workouts = tidyWorkouts(d.workouts);
+  for (const doc of docs) if (doc) for (const d of Object.values(doc.days) as DayDoc[]) d.workouts = tidyWorkouts(d.workouts);
   return Object.fromEntries(years.map((y, i) => [y, docs[i]]));
 }
 export async function loadDays(dates: string[]): Promise<DayBundle[]> {
