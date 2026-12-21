@@ -31,9 +31,10 @@ export default async function Setup() {
             <S ok={!!knock}>{knock ? `Your phone last reached the hub ${when(knock.at)}` : "Your phone hasn't reached the hub yet. If you've run the automation, the URL in it is the first thing to check."}</S>
           </div>
           <p className="small mute" style={{ marginTop: 10 }}>Anything red is fixed in Vercel under Settings, Environment Variables, followed by a redeploy.</p></section>
-        <section className="panel"><h2 className="head">Or load a file by hand</h2>
-          <p className="small mute" style={{ marginTop: 8 }}>A fallback for when the automation isn't cooperating. In Health Auto Export, export Health Metrics and Workouts as JSON, aggregated by Days, for the last 30 days. Then pick that file here. It only reads the last 120 days.</p>
-          <Upload /></section>
+        <section className="panel"><h2 className="head">Load your history</h2>
+          <p className="small mute" style={{ marginTop: 8 }}>The hourly sync only carries recent days. To bring in everything Apple Health has, export once and pick the file here. It can be run again any time, and nothing gets counted twice.</p>
+          <p className="small mute" style={{ marginTop: 8 }}>In Health Auto Export: Health Metrics and Workouts, JSON, aggregated by Days, the full date range, with workout routes and workout metadata turned off so the file stays small.</p>
+          <Upload />{last?.via === "upload" && last.first && last.last ? <p className="small mute" style={{ marginTop: 10 }}>The last file covered {last.first} to {last.last}.</p> : null}</section>
         <section className="panel"><h2 className="head">Put it on your phone</h2><p className="small mute" style={{ marginTop: 8 }}>Open this site in Safari, tap Share, then Add to Home Screen. It opens full screen like an app.</p></section>
         <section className="panel"><h2 className="head">What comes from where</h2>
           <ul style={{ margin: "10px 0 0", paddingLeft: 18, fontSize: 14.5, color: "var(--mute)", display: "grid", gap: 6 }}>

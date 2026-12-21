@@ -7,9 +7,9 @@ export function Spark({ values, color = "var(--foam)" }: { values: (number | nul
   const d = pts.map((p, k) => `${k ? "L" : "M"}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
   return <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d={d} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></svg>;
 }
-export function Lane({ name, value, target, unit = "", color, fmt = (n: number) => Math.round(n).toLocaleString("en-US") }: { name: string; value: number | null; target: number; unit?: string; color: string; fmt?: (n: number) => string }) {
+export function Lane({ name, value, target, unit = "", color, fmt = (n: number) => Math.round(n).toLocaleString("en-US"), bare }: { name: string; value: number | null; target: number; unit?: string; color: string; fmt?: (n: number) => string; bare?: boolean }) {
   const pct = value == null ? 0 : Math.max(0, Math.min(100, (value / target) * 100));
-  const text = <><span className="name">{name}</span><span className="val">{value == null ? "no data" : fmt(value)} <small>/ {fmt(target)}{unit}</small></span></>;
+  const text = <><span className="name">{name}</span><span className="val">{value == null ? "no data" : fmt(value)} <small>{bare ? unit.trim() : <>/ {fmt(target)}{unit}</>}</small></span></>;
   // Text is drawn twice: light on the lane, dark inside the fill, so it stays readable wherever the fill ends.
   return (<div className="lane">
     <div className="txt">{text}</div>

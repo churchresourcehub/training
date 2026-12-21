@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { tokenFor } from "./lib/auth";
-const DEMO = process.env.NODE_ENV !== "production" && process.env.HUB_DEMO === "1";
+const DEMO = process.env.NODE_ENV !== "production" && (process.env.HUB_DEMO === "1" || !!process.env.HUB_LOCAL_DIR);
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (DEMO) return NextResponse.next();

@@ -1,5 +1,6 @@
 import plan from "./plan.json";
 import type { Workout, DayLog } from "./types";
+import { sportOfName } from "./sport";
 export type Session = { week: number; date: string; day: string; sport: string; min: number; text: string };
 export const ALL: Session[] = (plan as any).rows.map((r: any[]) => ({ week: r[0], date: r[1], day: r[2], sport: r[3], min: r[4], text: r[5] }));
 export const SESSIONS = ALL.filter((s) => s.sport !== "Off" && s.sport !== "Optional");
@@ -15,18 +16,9 @@ export const SEASON_END = "2027-09-26";
 export function weekOf(date: string) { return [...WEEKS].reverse().find((w) => w.start <= date) || null; }
 export function dayPlan(date: string) { return ALL.filter((s) => s.date === date); }
 export function isOptionalDay(date: string) { return ALL.some((s) => s.date === date && s.sport === "Optional"); }
-export function sportOf(w: Workout): string {
-  const n = w.name.toLowerCase();
-  if (n.includes("swim")) return "Swim";
-  if (n.includes("cycl") || n.includes("bike") || n.includes("biking") || n.includes("ride")) return "Bike";
-  if (n.includes("run")) return "Run";
-  if (n.includes("strength") || n.includes("functional") || n.includes("core")) return "Strength";
-  if (n.includes("hiit") || n.includes("interval")) return "HIIT";
-  if (n.includes("yoga") || n.includes("stretch") || n.includes("flexib") || n.includes("pilates") || n.includes("cool")) return "Stretch";
-  return "Other";
-}
+export function sportOf(w: Workout): string { return sportOfName(w.name); }
 export function color(sport: string) {
-  return ({ Swim: "var(--swim)", Bike: "var(--bike)", Run: "var(--run)", Brick: "var(--bike)", RACE: "var(--foam)", Strength: "var(--lift)", HIIT: "var(--rest)", Stretch: "var(--fuel)" } as Record<string, string>)[sport] || "var(--lift)";
+  return ({ Swim: "var(--swim)", Bike: "var(--bike)", Run: "var(--run)", Brick: "var(--bike)", RACE: "var(--foam)", Strength: "var(--lift)", HIIT: "var(--rest)", Stretch: "var(--fuel)", Walk: "var(--walk)" } as Record<string, string>)[sport] || "var(--lift)";
 }
 export function label(sport: string) { return sport === "RACE" ? "Race" : sport === "Bike" ? "Ride" : sport; }
 

@@ -1,0 +1,41 @@
+import { loadDays, loadHealth } from "./data";
+import { addDays, lastNDays, today } from "./dates";
+import { SESSIONS, report, sportOf, type Report } from "./plan";
+import type { DayDoc } from "./types";
+
+// What the day page shows for each number, in this order.
+export const METRICS: { key: string; label: string; unit: string; digits: number; sparse?: boolean }[] = [
+  { key: "weight", label: "Weight", unit: "lb", digits: 1, sparse: true }, { key: "bodyFat", label: "Body fat", unit: "%", digits: 1, sparse: true },
+  { key: "leanMass", label: "Lean mass", unit: "lb", digits: 1, sparse: true }, { key: "bmi", label: "BMI", unit: "", digits: 1, sparse: true },
+  { key: "waist", label: "Waist", unit: "in", digits: 1, sparse: true },
+  { key: "sleep", label: "Sleep", unit: "h", digits: 1 }, { key: "restingHr", label: "Resting heart rate", unit: "bpm", digits: 0 },
+  { key: "hrv", label: "Heart rate variability", unit: "ms", digits: 0 }, { key: "vo2max", label: "VO2 max", unit: "", digits: 1, sparse: true },
+  { key: "hr", label: "Average heart rate", unit: "bpm", digits: 0 }, { key: "walkHr", label: "Walking heart rate", unit: "bpm", digits: 0 },
+  { key: "respRate", label: "Breathing rate", unit: "per min", digits: 1 }, { key: "hrRecovery", label: "Heart rate recovery", unit: "bpm", digits: 0, sparse: true },
+  { key: "steps", label: "Steps", unit: "", digits: 0 }, { key: "exerciseMin", label: "Exercise minutes", unit: "min", digits: 0 },
+  { key: "activeKcal", label: "Active calories", unit: "kcal", digits: 0 }, { key: "basalKcal", label: "Resting calories", unit: "kcal", digits: 0 },
+  { key: "walkRunDist", label: "Walking and running", unit: "mi", digits: 1 }, { key: "cycleDist", label: "Cycling", unit: "mi", digits: 1 },
+  { key: "swimDist", label: "Swimming", unit: "yd", digits: 0 }, { key: "flights", label: "Flights climbed", unit: "", digits: 0 },
+];
+export type Stat = { key: string; label: string; unit: string; digits: number; value: number; extra?: Record<string, number>; avg30?: number; prev?: { value: number; date: string } };
+
+// One day with enough of the days before it to say what is normal for you.
+export async function dayView(date: string) {
+  const t = today();
+  const [[bundle], prior] = await Promise.all([loadDays([date]), loadHealth(lastNDays(90, addDays(date, -1)))]);
+  const before = prior.filter((d): d is DayDoc => !!d);
+  const stats: Stat[] = [];
+  for (const m of METRICS) {
+    const cur = bundle.day?.metrics[m.key]; if (!cur || !Number.isFinite(cur.value)) continue;
+    const s: Stat = { ...m, value: cur.value, extra: cur.extra };
+    if (m.sparse) { const p = [...before].reverse().find((d) => d.metrics[m.key]); if (p) s.prev = { value: p.metrics[m.key].value, date: p.date }; }
+    else { const v = before.slice(-30).map((d) => d.metrics[m.key]?.value).filter((x): x is number => x != null); if (v.length >= 5) s.avg30 = v.reduce((a, b) => a + b, 0) / v.length; }
+    stats.push(s);
+  }
+  const workouts = bundle.day?.workouts || [];
+  const reports: Report[] = SESSIONS.filter((s) => s.date === date).map((s) => report(s, workouts, bundle.log, t));
+  const mins = (d: DayDoc) => d.workouts.filter((w) => sportOf(w) !== "Walk").reduce((a, w) => a + w.durationMin, 0);
+  const load = { week: before.slice(-7).reduce((a, d) => a + mins(d), 0), month: before.slice(-28).reduce((a, d) => a + mins(d), 0) };
+  const lastWorkout = [...before].reverse().find((d) => mins(d) > 0)?.date || null;
+  return { date, bundle, stats, workouts, reports, before, load, lastWorkout };
+}

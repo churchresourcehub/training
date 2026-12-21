@@ -5,6 +5,8 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   let body: any;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "That wasn't a JSON file." }, { status: 400 }); }
-  const r = await ingestPayload(body, "upload");
+  const w = body?.whole;
+  const whole = w && Number.isFinite(+w.points) && /^\d{4}-\d{2}-\d{2}$/.test(w.first || "") && /^\d{4}-\d{2}-\d{2}$/.test(w.last || "") ? { points: +w.points, first: String(w.first), last: String(w.last) } : undefined;
+  const r = await ingestPayload(body, "upload", whole);
   return NextResponse.json({ ok: true, ...r });
 }

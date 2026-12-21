@@ -1,6 +1,8 @@
 export type Metric = { value: number; unit?: string; extra?: Record<string, number> };
-export type Workout = { id: string; name: string; start: string; durationMin: number; distance?: number; distanceUnit?: string; kcal?: number; avgHr?: number };
+export type Workout = { id: string; name: string; start: string; durationMin: number; distance?: number; distanceUnit?: string; kcal?: number; avgHr?: number; maxHr?: number; elevFt?: number; indoor?: boolean };
 export type DayDoc = { date: string; metrics: Record<string, Metric>; workouts: Workout[]; updatedAt?: string };
+// Health data is stored one file per year, so ten years of history is ten reads instead of thousands.
+export type YearDoc = { year: string; days: Record<string, DayDoc> };
 export type Totals = { kcal: number; protein: number; carbs: number; fat: number; fiber: number };
 export type FoodItem = { name: string; portion: string } & Totals;
 export type FoodEntry = { id: string; time: string; title: string; note?: string; items: FoodItem[]; totals: Totals; confidence?: string; caveat?: string; photo?: boolean; scale?: number };
@@ -8,6 +10,8 @@ export type FoodDoc = { date: string; entries: FoodEntry[] };
 export type Extra = { id: string; kind: string; name: string; min: number };
 // What you tell the hub about a day: how it felt, a note, optional routines done, sessions marked done by hand.
 export type DayLog = { date: string; feel?: number; note?: string; extras: Extra[]; manual: string[] };
+// The written explanation of one day, kept so it isn't paid for twice.
+export type DayRead = { date: string; at: string; headline: string; body: string[]; next?: string };
 export type Settings = { kcalTarget: number; proteinTarget: number; weightGoal?: number };
 export const DEFAULT_SETTINGS: Settings = { kcalTarget: 2200, proteinTarget: 180 };
 export const ZERO: Totals = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };

@@ -37,7 +37,8 @@ export default async function Page() {
   const started = t >= PLAN_START;
   const rep = (d: string): Report[] => SESSIONS.filter((s) => s.date === d).map((s) => report(s, by[d]?.day?.workouts || [], by[d]?.log || null, t));
   const todayRep = rep(t);
-  const optional = isOptionalDay(t);
+  const optional = isOptionalDay(t) || !started;
+  const loose = (T.day?.workouts || []).filter((w) => !todayRep.length || sportOf(w) === "Walk" || !["Swim", "Bike", "Run"].includes(sportOf(w)));
   const nextUp = SESSIONS.find((s) => s.date > t);
   const yRep = rep(addDays(t, -1));
   const weekReps = week.map((d) => ({ d, reps: rep(d), extras: by[d]?.log?.extras || [], other: (by[d]?.day?.workouts || []) }));
@@ -89,24 +90,26 @@ export default async function Page() {
           <div className="lanes">
             <Lane name="Eaten" value={food.kcal} target={settings.kcalTarget} unit=" kcal" color="var(--fuel)" />
             <Lane name="Protein" value={food.protein} target={settings.proteinTarget} unit=" g" color="var(--fuel)" />
-            <Lane name="Training this week" value={started ? doneMin : null} target={Math.max(plannedMin, 1)} color="var(--bike)" fmt={hm} unit=" h" />
+            <Lane name="Training this week" value={doneMin} target={Math.max(plannedMin, doneMin, 1)} color="var(--bike)" fmt={hm} unit=" h" bare={!plannedMin} />
             <Lane name="Sleep last night" value={sleep && sleep.date >= addDays(t, -1) ? sleep.v : null} target={8} unit=" h" color="var(--rest)" fmt={(n) => n.toFixed(1)} />
           </div>
         </section>
 
         <section className="panel">
-          <h2 className="head">{optional && !todayRep.length ? "Today is optional" : "Today's training"}</h2>
+          <h2 className="head">{!started ? "Before the plan starts" : optional && !todayRep.length ? "Today is optional" : "Today's training"}</h2>
+          {!started ? <p className="mute" style={{ marginTop: 6 }}>The plan starts {weekdayLong(PLAN_START)}, {pretty(PLAN_START)}. Until then nothing is scheduled, and anything you record still shows up here.</p> : null}
           <div style={{ marginTop: 14 }}>
             {todayRep.map((r, i) => <Slab key={i} r={r} />)}
-            {optional ? <div style={{ marginTop: todayRep.length ? 14 : 0 }}><Optional date={t} extras={T.log?.extras || []} sunday={weekday(t) === "Sun"} /></div> : null}
-            {!todayRep.length && !optional ? <p className="mute">{started ? (dayPlan(t)[0]?.text || "Rest day.") : "Nothing yet. The plan starts tomorrow."}</p> : null}
+            {optional ? <div style={{ marginTop: todayRep.length ? 14 : 0 }}><Optional date={t} extras={T.log?.extras || []} sunday={started && weekday(t) === "Sun"} /></div> : null}
+            {!todayRep.length && !optional ? <p className="mute">{dayPlan(t)[0]?.text || "Rest day."}</p> : null}
+            {loose.length ? <p className="small" style={{ marginTop: 14 }}>Recorded today: {loose.map((w) => `${w.name}, ${w.durationMin} min`).join("; ")}. <a className="link" href={`/day/${t}`}>See the day</a></p> : null}
             {todayRep.some((r) => r.status === "done") || (T.log?.extras || []).length ? <Feel date={t} feel={T.log?.feel} note={T.log?.note} /> : null}
-            {nextUp && (!todayRep.length || todayRep.every((r) => r.status === "done")) ? <p className="small mute" style={{ marginTop: 14 }}>Next up: {label(nextUp.sport)}, {nextUp.min} min on {weekdayLong(nextUp.date)}.</p> : null}
+            {nextUp && (!todayRep.length || todayRep.every((r) => r.status === "done")) ? <p className="small mute" style={{ marginTop: 14 }}>Next up: {label(nextUp.sport)}, {nextUp.min} min on {weekdayLong(nextUp.date)}{daysUntil(nextUp.date) > 6 ? `, ${pretty(nextUp.date)}` : ""}.</p> : null}
           </div>
         </section>
 
         {yRep.length ? <section className="panel">
-          <h2 className="head">How yesterday went</h2>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><h2 className="head">How yesterday went</h2><a className="link small" href={`/day/${addDays(t, -1)}`}>Review the day</a></div>
           <div style={{ marginTop: 14 }}>{yRep.map((r, i) => <Slab key={i} r={r} />)}
             {by[addDays(t, -1)]?.log?.feel ? <p className="small" style={{ marginTop: 12 }}>You said it felt <strong>{FEEL[by[addDays(t, -1)].log!.feel!].toLowerCase()}</strong>.{by[addDays(t, -1)].log!.note ? ` "${by[addDays(t, -1)].log!.note}"` : ""}</p>
               : yRep.some((r) => r.status === "done") ? <Feel date={addDays(t, -1)} feel={undefined} note={by[addDays(t, -1)]?.log?.note} /> : null}
@@ -117,7 +120,7 @@ export default async function Page() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
             <h2 className="head">This week</h2><span className="small mute">{hm(doneMin)} done of {hm(plannedMin)} planned</span></div>
           <div className="week">{weekReps.map(({ d, reps, extras }) => (
-            <a key={d} href="/plan" className={"wd" + (d === t ? " today" : "")} aria-label={`${weekdayLong(d)}: ${reps.map((r) => `${label(r.sport)} ${r.min} min ${r.status}`).join(", ") || "optional or rest"}`}>
+            <a key={d} href={d <= t ? `/day/${d}` : "/plan"} className={"wd" + (d === t ? " today" : "")} aria-label={`${weekdayLong(d)}: ${reps.map((r) => `${label(r.sport)} ${r.min} min ${r.status}`).join(", ") || "optional or rest"}`}>
               <span className="l">{weekday(d)}</span><span className="bib n">{dayNum(d)}</span>
               <span className="marks">
                 {reps.map((r, i) => <span key={i} className={"mark" + (r.status === "done" ? " done" : "")} style={{ height: Math.max(9, (r.min / maxMin) * 58), borderColor: r.status === "done" ? "transparent" : color(r.sport), background: r.status === "done" ? color(r.sport) : "transparent", opacity: r.status === "missed" ? 0.35 : 1 }} />)}
@@ -148,9 +151,9 @@ export default async function Page() {
         </section>
 
         <section className="panel">
-          <h2 className="head">Body</h2>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><h2 className="head">Body</h2><a className="link small" href="/history">All history</a></div>
           <div style={{ marginTop: 6 }}>
-            {trend("w", "Weight", w ? `last weighed ${pretty(w.date)}` : "from your Withings scale", "lb", 1, "var(--foam)", w?.v, series("weight"), wDelta)}
+            {trend("w", "Weight", w ? `last weighed ${pretty(w.date)}` : sync ? "no weigh-in in the last 8 weeks" : "from your Withings scale", "lb", 1, "var(--foam)", w?.v, series("weight"), wDelta)}
             {trend("r", "Resting heart rate", "8 weeks", "bpm", 0, "var(--run)", latest("restingHr")?.v, series("restingHr"))}
             {trend("h", "HRV", "8 weeks", "ms", 0, "var(--rest)", latest("hrv")?.v, series("hrv"))}
             {trend("s", "Sleep", "7-night average", "h", 1, "var(--rest)", avg("sleep", 7), series("sleep").slice(-28))}

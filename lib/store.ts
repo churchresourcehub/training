@@ -1,6 +1,11 @@
 import { get, put, del } from "@vercel/blob";
+import { promises as fs } from "fs";
+import { join, dirname } from "path";
+// Local folder instead of Vercel Blob, for development only. Never active in a production build.
+const LOCAL = process.env.NODE_ENV !== "production" ? process.env.HUB_LOCAL_DIR : undefined;
 
 export async function readJson<T>(path: string): Promise<{ data: T | null; etag: string | null }> {
+  if (LOCAL) { try { return { data: JSON.parse(await fs.readFile(join(LOCAL, path), "utf8")) as T, etag: null }; } catch { return { data: null, etag: null }; } }
   try {
     const r = await get(path, { access: "private", useCache: false });
     if (!r || r.statusCode !== 200) return { data: null, etag: null };
@@ -13,6 +18,7 @@ export async function readJson<T>(path: string): Promise<{ data: T | null; etag:
 }
 
 export async function writeJson(path: string, data: unknown, ifMatch?: string | null) {
+  if (LOCAL) { await fs.mkdir(dirname(join(LOCAL, path)), { recursive: true }); await fs.writeFile(join(LOCAL, path), JSON.stringify(data)); return; }
   await put(path, JSON.stringify(data), {
     access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: true,
     ...(ifMatch ? { ifMatch } : {}),
