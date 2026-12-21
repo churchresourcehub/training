@@ -20,7 +20,7 @@ export async function loadSettings(): Promise<Settings> {
   const s = await safe<Settings>("settings.json");
   return { ...DEFAULT_SETTINGS, ...(s || {}) };
 }
-export async function lastSync(): Promise<{ receivedAt: string; points: number; days: string[] } | null> {
+export async function lastSync(): Promise<{ receivedAt: string; points: number; days: string[]; via?: string } | null> {
   if (DEMO) return { receivedAt: new Date().toISOString(), points: 42, days: [] };
   return safe<any>("raw/latest.json");
 }
@@ -47,4 +47,8 @@ export async function storageCheck(): Promise<{ ok: boolean; error?: string }> {
 export async function lastRejected(): Promise<{ at: string; reason: string } | null> {
   if (DEMO) return null;
   return safe<any>("raw/rejected.json");
+}
+export async function lastKnock(): Promise<{ at: string; bytes: number } | null> {
+  if (DEMO) return null;
+  return safe<any>("raw/knock.json");
 }

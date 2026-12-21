@@ -1,33 +1,34 @@
 import { NextResponse } from "next/server";
-import { parsePayload, mergeDay } from "@/lib/health";
-import { updateJson, writeJson } from "@/lib/store";
-import type { DayDoc } from "@/lib/types";
+import { writeJson } from "@/lib/store";
+import { ingestPayload } from "@/lib/ingest";
 export const maxDuration = 60;
-// Remember why the last export was turned away, so Setup can say so. At most one note a minute.
-let lastNote = 0;
-async function reject(reason: string) {
-  if (Date.now() - lastNote < 60000) return;
-  lastNote = Date.now();
-  try { await writeJson("raw/rejected.json", { at: new Date().toISOString(), reason }); } catch {}
+
+// Notes for Setup: when the phone last knocked, and why it was turned away if it was. At most one of each a minute.
+const last: Record<string, number> = {};
+async function note(file: string, data: object) {
+  if (Date.now() - (last[file] || 0) < 60000) return;
+  last[file] = Date.now();
+  try { await writeJson(`raw/${file}.json`, { at: new Date().toISOString(), ...data }); } catch {}
 }
+
+// Opening this address in a browser confirms the URL is right.
+export async function GET() {
+  return new Response("The Health Hub sync address is working. Health Auto Export sends data here.", { headers: { "content-type": "text/plain" } });
+}
+
 export async function POST(req: Request) {
   const tok = process.env.INGEST_TOKEN;
-  const auth = req.headers.get("authorization") || "";
-  if (!tok || auth !== `Bearer ${tok}`) {
-    await reject(!auth ? "No Authorization header was sent." : !auth.startsWith("Bearer ") ? "The Authorization value has to start with the word Bearer and a space." : "The token after Bearer doesn't match INGEST_TOKEN in Vercel.");
+  const auth = (req.headers.get("authorization") || "").trim();
+  await note("knock", { bytes: Number(req.headers.get("content-length")) || 0 });
+  if (!tok || auth !== `Bearer ${tok.trim()}`) {
+    await note("rejected", { reason: !auth ? "No Authorization header was sent." : !/^Bearer /.test(auth) ? "The Authorization value has to start with the word Bearer and a space." : "The token after Bearer doesn't match INGEST_TOKEN in Vercel." });
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   let body: any;
   try { body = await req.json(); } catch {
-    await reject("The export wasn't JSON. Set Export Format to JSON.");
+    await note("rejected", { reason: "The export wasn't JSON. Set Export Format to JSON." });
     return NextResponse.json({ error: "Body must be JSON. Set Export Format to JSON in Health Auto Export." }, { status: 400 });
   }
-  const { byDate, seen } = parsePayload(body);
-  for (const [date, inc] of byDate) {
-    await updateJson<DayDoc>(`days/${date}.json`, { date, metrics: {}, workouts: [] }, (cur) => mergeDay(cur, inc));
-  }
-  // keep a small sample of the last payload so the shape can be checked
-  const sample = JSON.stringify(body).slice(0, 20000);
-  await writeJson("raw/latest.json", { receivedAt: new Date().toISOString(), days: [...byDate.keys()], points: seen, sample });
-  return NextResponse.json({ ok: true, days: byDate.size, points: seen });
+  const r = await ingestPayload(body, "phone");
+  return NextResponse.json({ ok: true, ...r });
 }

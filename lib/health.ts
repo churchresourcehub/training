@@ -1,6 +1,6 @@
 import type { DayDoc, Metric, Workout } from "./types";
 // Health Auto Export REST payloads: { data: { metrics: [...], workouts: [...] } }. Fields vary by app version, so parse loosely.
-const KEEP: Record<string, string> = {
+export const KEEP: Record<string, string> = {
   step_count: "steps", active_energy: "activeKcal", basal_energy_burned: "basalKcal", resting_heart_rate: "restingHr",
   heart_rate_variability: "hrv", weight_body_mass: "weight", body_mass: "weight", vo2_max: "vo2max",
   walking_running_distance: "walkRunDist", apple_exercise_time: "exerciseMin", sleep_analysis: "sleep",
