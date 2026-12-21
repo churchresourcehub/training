@@ -30,6 +30,10 @@ export default function HistoryClient({ h }: { h: Hist }) {
   return (<>
     <div className="dayhead"><div><h1>History</h1>
       <div className="when">{fmt(counted)} workouts and {fmt((h.series.weight || []).length)} weigh-ins since {MON[+first.slice(5, 7) - 1]} {first.slice(0, 4)}.</div></div></div>
+    {h.span < 120 ? <section className="panel" style={{ marginBottom: 16, background: "var(--raised)" }}>
+      <h2 className="head">Your history isn't loaded yet</h2>
+      <p style={{ marginTop: 6, maxWidth: 640 }}>The hub has {h.span === 1 ? "one day" : `${h.span} days`} on record, so the ranges and the calendar have nothing to move through. <a className="link" href="/setup">Open Setup and load your history file</a> to bring in the years before.</p>
+    </section> : null}
     <div className="toolbar">
       <div className="chips" role="group" aria-label="Time range">{RANGES.map(([l, d]) => <button key={l} className={"chip" + (days === d ? " on" : "")} aria-pressed={days === d} onClick={() => setDays(d)}>{l}</button>)}</div>
       <label className="jump">Open a day<input type="date" min={h.start} max={h.today} onChange={(e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) location.href = `/day/${e.target.value}`; }} /></label>
