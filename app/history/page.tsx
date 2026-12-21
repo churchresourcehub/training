@@ -1,18 +1,12 @@
 import { loadHistory, configStatus } from "@/lib/data";
 import { today, addDays } from "@/lib/dates";
 import { sportOf } from "@/lib/plan";
+import { despike, SPIKE } from "@/lib/clean";
 import HistoryClient, { type Hist } from "./client";
 export const dynamic = "force-dynamic";
 
 const KEYS = ["weight", "bodyFat", "leanMass", "bmi", "restingHr", "hrv", "sleep", "vo2max", "steps"];
 const idx = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000);
-
-// A scale reading far from the others taken that month is a bad reading (wet feet, someone else on the scale), not a change in you.
-function despike(pts: [number, number][], rel: number) {
-  return pts.filter((p) => { const nb = pts.filter((q) => Math.abs(q[0] - p[0]) <= 30).map((q) => q[1]).sort((a, b) => a - b); if (nb.length < 3) return true;
-    const med = nb[Math.floor(nb.length / 2)]; return Math.abs(p[1] - med) <= med * rel; });
-}
-const SPIKE: Record<string, number> = { weight: 0.06, bodyFat: 0.25, leanMass: 0.06, bmi: 0.06 };
 
 export default async function History() {
   if (!configStatus().blob) return <main className="shell"><div className="panel"><h1 className="head">Storage isn't connected yet</h1></div></main>;

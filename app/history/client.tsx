@@ -34,6 +34,7 @@ export default function HistoryClient({ h }: { h: Hist }) {
       <h2 className="head">Your history isn't loaded yet</h2>
       <p style={{ marginTop: 6, maxWidth: 640 }}>The hub has {h.span === 1 ? "one day" : `${h.span} days`} on record, so the ranges and the calendar have nothing to move through. <a className="link" href="/setup">Open Setup and load your history file</a> to bring in the years before.</p>
     </section> : null}
+    {h.span >= 120 ? <Ask /> : null}
     <div className="toolbar">
       <div className="chips" role="group" aria-label="Time range">{RANGES.map(([l, d]) => <button key={l} className={"chip" + (days === d ? " on" : "")} aria-pressed={days === d} onClick={() => setDays(d)}>{l}</button>)}</div>
       <label className="jump">Open a day<input type="date" min={h.start} max={h.today} onChange={(e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) location.href = `/day/${e.target.value}`; }} /></label>
@@ -56,6 +57,35 @@ export default function HistoryClient({ h }: { h: Hist }) {
       </div>
     </div>
   </>);
+}
+
+const IDEAS = ["Longest run", "Biggest training day", "Fastest 5K", "Best month ever", "Lowest weight"];
+function Ask() {
+  const [q, setQ] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const [res, setRes] = useState<{ question: string; answer: string[]; days: { date: string; label: string }[] } | null>(null);
+  async function ask(text: string) {
+    const question = text.trim(); if (question.length < 3 || busy) return;
+    setQ(question); setBusy(true); setErr("");
+    try { const r = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `That didn't work (${r.status}).`); setRes(j); }
+    catch (e: any) { setErr(e.message || "That didn't work."); } finally { setBusy(false); }
+  }
+  const nice = (d: string) => `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}, ${d.slice(0, 4)}`;
+  return (<section className="panel ask">
+    <form onSubmit={(e) => { e.preventDefault(); ask(q); }} className="askbar" role="search">
+      <label htmlFor="askq" className="sr">Ask your history a question</label>
+      <input id="askq" type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask your history: longest run, biggest week, fastest 5K" maxLength={300} enterKeyHint="search" autoComplete="off" />
+      <button className="btn go" disabled={busy || q.trim().length < 3}>{busy ? "Looking…" : "Ask"}</button>
+    </form>
+    {!res && !busy ? <div className="ideas">{IDEAS.map((i) => <button key={i} type="button" className="chip" onClick={() => ask(i)}>{i}</button>)}</div> : null}
+    {err ? <p className="small warn" style={{ marginTop: 12 }} role="alert">{err}</p> : null}
+    {res ? <div className="askres" aria-live="polite">
+      <div className="small mute">{res.question}</div>
+      {res.answer.map((p, i) => <p key={i} className={i ? "read-p" : "read-h"}>{p}</p>)}
+      {res.days.length ? <div className="askdays">{res.days.map((d) => <a key={d.date} href={`/day/${d.date}`} className="askday"><b>{nice(d.date)}</b><span>{d.label}</span></a>)}</div> : null}
+      <p className="small mute" style={{ marginTop: 12 }}>Answered by Claude from your workout summaries and daily numbers. Open a day to check it.</p>
+    </div> : null}
+  </section>);
 }
 
 type Fn = { dateAt: (i: number) => string; pretty: (i: number, year?: boolean) => string };

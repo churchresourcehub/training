@@ -230,6 +230,21 @@ a.cd:hover{background:#1e4062}
 .cd .dm i{width:6px;height:6px;border-radius:2px}
 i.wt{width:6px !important;height:6px !important;border-radius:50% !important;background:transparent;box-shadow:inset 0 0 0 1.5px var(--foam)}
 
+/* ask */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ask{margin-bottom:16px;background:linear-gradient(160deg,#12314b 0%,var(--surface) 70%)}
+.askbar{display:flex;gap:8px}
+.askbar input{flex:1;min-width:0;border-radius:999px;padding:13px 18px}
+.ideas{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.ideas .chip{background:var(--raised);color:var(--foam);font-size:13.5px;padding:7px 13px}
+.askres{margin-top:16px}
+.askres .read-h{margin-top:6px;max-width:34ch;font-size:22px}
+.askdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:14px}
+.askday{display:block;background:var(--raised);border-radius:14px;padding:11px 14px}
+.askday:hover{background:#1e4062}
+.askday b{display:block;font-stretch:84%;font-size:15px}
+.askday span{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+
 /* day review */
 .daynav{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .num{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
