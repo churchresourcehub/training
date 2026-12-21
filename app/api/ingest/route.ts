@@ -29,6 +29,12 @@ export async function POST(req: Request) {
     await note("rejected", { reason: "The export wasn't JSON. Set Export Format to JSON." });
     return NextResponse.json({ error: "Body must be JSON. Set Export Format to JSON in Health Auto Export." }, { status: 400 });
   }
-  const r = await ingestPayload(body, "phone");
-  return NextResponse.json({ ok: true, ...r });
+  try {
+    const r = await ingestPayload(body, "phone");
+    return NextResponse.json({ ok: true, ...r });
+  } catch (e: any) {
+    last.rejected = 0; // always record a failure, even inside the one-a-minute window
+    await note("rejected", { reason: `The hub hit an error while saving: ${String(e?.message || e).slice(0, 200)}` });
+    return NextResponse.json({ error: "The hub could not save this export." }, { status: 500 });
+  }
 }

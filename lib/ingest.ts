@@ -1,5 +1,5 @@
 import { parsePayload, mergeDay } from "./health";
-import { updateJson, writeJson } from "./store";
+import { readJson, updateJson, writeJson } from "./store";
 import type { YearDoc } from "./types";
 // Shared by the phone's automatic export and the file upload on Setup. One write per calendar year touched.
 export async function ingestPayload(body: any, via: "phone" | "upload", whole?: { points: number; first: string; last: string }) {
@@ -12,7 +12,10 @@ export async function ingestPayload(body: any, via: "phone" | "upload", whole?: 
       return doc;
     });
   }
-  if (years.size) await updateJson<{ years: string[] }>("y/index.json", { years: [] }, (ix) => ({ years: [...new Set([...ix.years, ...years.keys()])].sort() }));
+  if (years.size) { // the list of years only changes when a new year shows up, so most syncs skip this write
+    const ix = (await readJson<{ years: string[] }>("y/index.json")).data;
+    if (![...years.keys()].every((y) => ix?.years.includes(y))) await updateJson<{ years: string[] }>("y/index.json", { years: [] }, (cur) => ({ years: [...new Set([...cur.years, ...years.keys()])].sort() }));
+  }
   const all = [...byDate.keys()].sort();
   // A file upload arrives one year at a time. Its last piece carries the totals for the whole file, so Setup reports the load and not just the final year.
   if (via === "phone" || whole) await writeJson("raw/latest.json", { receivedAt: new Date().toISOString(), days: all.slice(-14), first: whole?.first || all[0], last: whole?.last || all[all.length - 1], points: whole?.points ?? seen, via });

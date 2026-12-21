@@ -158,14 +158,16 @@ function Calendar({ h, dateAt }: { h: Hist; dateAt: (i: number) => string }) {
   const y = +ym.slice(0, 4), mo = +ym.slice(5, 7);
   const firstDow = (new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 6) % 7, n = new Date(Date.UTC(y, mo, 0)).getUTCDate();
   const step = (k: number) => { const d = new Date(Date.UTC(y, mo - 1 + k, 1)); const v = d.toISOString().slice(0, 7); if (v >= h.start.slice(0, 7) && v <= h.today.slice(0, 7)) setYm(v); };
+  const lo = h.start.slice(0, 7), hi = h.today.slice(0, 7);
+  const inRange = (yy: number, mm: number) => { const v = `${yy}-${String(mm).padStart(2, "0")}`; return v >= lo && v <= hi; };
   const years = Array.from({ length: +h.today.slice(0, 4) - +h.start.slice(0, 4) + 1 }, (_, k) => +h.today.slice(0, 4) - k);
   const pick = (yy: number, mm: number) => { let v = `${yy}-${String(mm).padStart(2, "0")}`; if (v < h.start.slice(0, 7)) v = h.start.slice(0, 7); if (v > h.today.slice(0, 7)) v = h.today.slice(0, 7); setYm(v); };
   return (<section className="panel">
     <div className="ch-head"><h2 className="head">Open a day</h2>
-      <div className="calnav"><button className="btn sm" onClick={() => step(-1)} aria-label="Previous month">‹</button>
-        <select aria-label="Month" value={mo} onChange={(e) => pick(y, +e.target.value)}>{MON.map((m, k) => <option key={m} value={k + 1}>{m}</option>)}</select>
+      <div className="calnav"><button className="btn sm" onClick={() => step(-1)} aria-label="Previous month" disabled={ym <= lo}>‹</button>
+        <select aria-label="Month" value={mo} onChange={(e) => pick(y, +e.target.value)}>{MON.map((m, k) => <option key={m} value={k + 1} disabled={inRange(y, k + 1) === false}>{m}</option>)}</select>
         <select aria-label="Year" value={y} onChange={(e) => pick(+e.target.value, mo)}>{years.map((v) => <option key={v} value={v}>{v}</option>)}</select>
-        <button className="btn sm" onClick={() => step(1)} aria-label="Next month">›</button></div></div>
+        <button className="btn sm" onClick={() => step(1)} aria-label="Next month" disabled={ym >= hi}>›</button></div></div>
     <div className="cal">{["M", "T", "W", "T", "F", "S", "S"].map((d, k) => <span key={k} className="dow">{d}</span>)}
       {Array.from({ length: firstDow }, (_, k) => <span key={"p" + k} />)}
       {Array.from({ length: n }, (_, k) => { const d = `${ym}-${String(k + 1).padStart(2, "0")}`; const off = d > h.today || d < h.start; const marks = byDay.get(d) || [];
@@ -173,5 +175,6 @@ function Calendar({ h, dateAt }: { h: Hist; dateAt: (i: number) => string }) {
         return off ? <span key={d} className="cd off">{inner}</span> : <a key={d} href={`/day/${d}`} className={"cd" + (d === h.today ? " today" : "")} aria-label={`Open ${MON[mo - 1]} ${k + 1}, ${y}`}>{inner}</a>; })}
     </div>
     <div className="legend">{GROUPS.map(([name, c]) => <span key={name}><i style={{ background: c }} />{name}</span>)}<span><i className="wt" style={{ display: "inline-block" }} />Weighed in</span></div>
+    {h.span < 120 ? <p className="small" style={{ marginTop: 12 }}>The record only goes back to {MON[+h.start.slice(5, 7) - 1]} {+h.start.slice(8, 10)}, {h.start.slice(0, 4)}, so earlier months can't be opened yet. <a className="link" href="/setup">Load your history on Setup</a> to go back years.</p> : null}
   </section>);
 }

@@ -1,4 +1,4 @@
-import { get, put, del } from "@vercel/blob";
+import { get, put, del, head, BlobPreconditionFailedError } from "@vercel/blob";
 import { promises as fs } from "fs";
 import { join, dirname } from "path";
 // Local folder instead of Vercel Blob, for development only. Never active in a production build.
@@ -12,7 +12,7 @@ export async function readJson<T>(path: string): Promise<{ data: T | null; etag:
     const text = await new Response(r.stream).text();
     return { data: JSON.parse(text) as T, etag: r.blob.etag };
   } catch (e: any) {
-    if (String(e?.name || e).includes("NotFound")) return { data: null, etag: null };
+    if (/not.?found|does not exist/i.test(String(e?.message || e))) return { data: null, etag: null };
     throw e;
   }
 }
@@ -25,15 +25,26 @@ export async function writeJson(path: string, data: unknown, ifMatch?: string | 
   });
 }
 
-// read-modify-write with retry on concurrent change
+// The Blob SDK's errors all carry the name "Error", so they have to be told apart by class or message.
+const clashed = (e: any) => e instanceof BlobPreconditionFailedError || /precondition|etag mismatch/i.test(String(e?.message || e));
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Read, change, write back. If something else wrote the file in between, read again and retry.
+// A sync must never fail outright over this, so after the retries it re-reads once more and writes without the check.
 export async function updateJson<T>(path: string, fallback: T, fn: (cur: T) => T) {
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     const { data, etag } = await readJson<T>(path);
+    let tag = etag;
+    // From the second try on, ask the storage API for the file's tag instead of trusting the one that came with the download.
+    if (i > 0 && data && !LOCAL) { try { tag = (await head(path)).etag || etag; } catch {} }
     const next = fn(data ?? structuredClone(fallback));
-    try { await writeJson(path, next, etag); return next; }
-    catch (e: any) { if (!String(e?.name || e).includes("Precondition")) throw e; }
+    try { await writeJson(path, next, tag); return next; }
+    catch (e: any) { if (!clashed(e)) throw e; await pause(120 + Math.random() * 400 * (i + 1)); }
   }
-  throw new Error("Could not save after retries: " + path);
+  const { data } = await readJson<T>(path);
+  const next = fn(data ?? structuredClone(fallback));
+  await writeJson(path, next);
+  return next;
 }
 
 export async function putPhoto(id: string, bytes: Buffer) {
