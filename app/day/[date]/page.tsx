@@ -58,7 +58,10 @@ export default async function Day({ params }: { params: Promise<{ date: string }
               <div className="block" style={{ background: color(sp) }}><SportIcon sport={sp} /><div><div className="bib">{w.durationMin}</div><small>min</small></div></div>
               <div className="what"><h3>{w.name}</h3>
                 <p style={{ color: "var(--foam)" }}>{[w.distance ? `${f(w.distance, w.distanceUnit === "yd" ? 0 : 2)} ${w.distanceUnit}` : null, pace(w.durationMin, w.distance || 0, sp), w.kcal ? `${f(w.kcal)} kcal` : null].filter(Boolean).join(", ") || "No distance recorded"}</p>
-                <p>{[w.avgHr ? `Heart rate averaged ${w.avgHr}` : null, w.maxHr ? `peaked at ${w.maxHr}` : null, w.elevFt ? `${f(w.elevFt)} ft of climbing` : null, `started ${clock(w.start)}`].filter(Boolean).join(", ")}</p></div></div>); })}
+                <p>{[w.avgHr ? `Heart rate averaged ${w.avgHr}` : null, w.maxHr ? `peaked at ${w.maxHr}` : null, w.elevFt ? `${f(w.elevFt)} ft of climbing` : null, `started ${clock(w.start)}`].filter(Boolean).join(", ")}</p>
+                {w.splits?.length ? <details className="splits" open={sp === "Run"}><summary>Mile splits</summary>
+                  <div className="sp-grid">{w.splits.map(([sec, mi, hr], k) => { const full = mi >= 0.97; const per = sec / mi; return <div key={k} className="sp"><span className="mute">{full ? `Mile ${k + 1}` : `Last ${f(mi, 2)} mi`}</span>
+                    <b>{sp === "Bike" ? `${f(mi / (sec / 3600), 1)} mph` : `${Math.floor((full ? sec : per) / 60)}:${String(Math.round((full ? sec : per) % 60)).padStart(2, "0")}`}</b><span className="mute">{!full && sp !== "Bike" ? "pace" : ""}{hr ? ` ${hr} bpm` : ""}</span></div>; })}</div></details> : null}</div></div>); })}
             {!shown.length ? <p className="mute">No workout was recorded.</p> : null}
             {v.reports.map((r, i) => <p key={i} className="small" style={{ marginTop: 12 }}><span className="pill" style={{ background: color(r.sport) }} />Plan: {label(r.sport).toLowerCase()}, {r.min} min. {r.status === "done" ? <span style={{ color: "var(--fuel)", fontWeight: 700 }}><Check /> {r.verdict}</span> : r.status === "missed" ? "Not recorded." : "Still to do."} <span className="mute">{r.text}</span></p>)}
             {(log?.extras || []).map((x) => <p key={x.id} className="small" style={{ marginTop: 12 }}><span className="pill" style={{ background: color(x.kind) }} />Optional routine: {x.name}, {x.min} min.</p>)}
@@ -77,6 +80,7 @@ export default async function Day({ params }: { params: Promise<{ date: string }
         <Rows title="Body" items={body} />
         <Rows title="Sleep and recovery" items={rest} />
         <Rows title="Movement" items={move} />
+        <Rows title="Everything else recorded" items={v.others} />
         {!v.stats.length ? <section className="panel"><h2 className="head">Numbers</h2><p className="mute" style={{ marginTop: 8 }}>No health data came in for this day.</p></section> : null}
       </div>
     </div>

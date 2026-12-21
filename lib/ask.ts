@@ -15,7 +15,9 @@ export function buildPack(days: DayDoc[], today: string): string {
   const L: string[] = [];
   L.push(`TODAY ${today}. RECORD ${days[0]?.date} to ${days[days.length - 1]?.date}. ${ws.length} workouts (${train.length} not counting walks and hikes).`);
   L.push("UNITS: run, ride and walk distance in miles; swim distance in yards; time in minutes; weight and lean mass in lb.");
-  L.push("WHAT IS NOT STORED: splits, laps, intervals, GPS routes, power, cadence, Garmin Body Battery, stress and training load. Each workout is one summary row. A 'best effort' can only be judged by a whole workout's average pace.");
+  const withSplits = ws.filter((w) => w.splits?.length);
+  L.push(`MILE SPLITS: ${withSplits.length} workouts carry mile splits (the ones an Apple Watch recorded). They appear in the workout list as "splits" and in the fastest-mile table. Workouts without them have only their summary.`);
+  L.push("WHAT IS NOT STORED: swim laps, intervals inside a mile, GPS routes, power, cadence, Garmin Body Battery, stress and training load.");
   L.push("WORKLOAD: there is no training-load score. The nearest measures are training minutes in a day and calories burned in workouts.");
 
   const sum = <K extends string>(key: (w: W) => K) => { const m = new Map<K, { n: number; min: number; swim: number; ride: number; run: number; kcal: number; what: string[] }>();
@@ -37,6 +39,8 @@ export function buildPack(days: DayDoc[], today: string): string {
   const runs = of("Run").filter((w) => pace(w) >= 300 && pace(w) <= 1200);
   for (const [min, label] of [[1, "1 MILE OR MORE"], [3.1, "5K OR MORE"], [6.2, "10K OR MORE"], [13.1, "HALF MARATHON OR MORE"]] as const) { const pool = runs.filter((w) => w.distance! >= min);
     if (pool.length) L.push("", `FASTEST RUNS OF ${label} BY AVERAGE PACE (${pool.length} such runs)`, ...top(pool, (w) => -pace(w), 8).map((w) => row(w, `, ${mmss(pace(w))} per mile`))); }
+  const miles = train.filter((w) => w.sport === "Run").flatMap((w) => (w.splits || []).map(([sec, mi, hr], k) => ({ w, k, sec, mi, hr }))).filter((x) => x.mi >= 0.97 && x.sec >= 270 && x.sec <= 1500);
+  if (miles.length) L.push("", `FASTEST 12 SINGLE MILES INSIDE A RUN (from ${miles.length} recorded mile splits): date, which mile, time, avg HR, the run it was in`, ...top(miles, (x) => -x.sec, 12).map((x) => `${x.w.date}, mile ${x.k + 1}, ${mmss(x.sec)}, ${x.hr || ""}, ${x.w.name} ${x.w.distance} mi in ${x.w.durationMin} min`));
   const rides = of("Bike").filter((w) => w.distance! >= 10 && w.distance! / (w.durationMin / 60) <= 30);
   if (rides.length) L.push("", `FASTEST RIDES OF 10 MILES OR MORE BY AVERAGE SPEED (${rides.length} such rides)`, ...top(rides, (w) => w.distance! / w.durationMin, 8).map((w) => row(w, `, ${r1(w.distance! / (w.durationMin / 60))} mph`)));
   const swims = of("Swim").filter((w) => w.distance! >= 400 && pace(w) * 100 >= 60 && pace(w) * 100 <= 300);
@@ -57,7 +61,7 @@ export function buildPack(days: DayDoc[], today: string): string {
     ...months.map((mo) => `${mo}, ${M.map(([k, , d]) => { const v = S[k].filter((x) => x.date.startsWith(mo)).map((x) => x.v); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(d) : ""; }).join(", ")}`));
   L.push("", "MOST STEPS, TOP 5 DAYS", ...top(S.steps, (x) => x.v, 5).map((x) => `${x.date}, ${Math.round(x.v)}`));
 
-  L.push("", "EVERY WORKOUT, NEWEST FIRST: date, start, kind, name, min, distance, avg HR, max HR, kcal, ft climbed",
-    ...[...ws].reverse().map((w) => `${w.date}, ${w.start.slice(11, 16)}, ${w.sport}, ${w.name}, ${w.durationMin}, ${w.distance ? `${w.distance} ${w.distanceUnit}` : ""}, ${w.avgHr ?? ""}, ${w.maxHr ?? ""}, ${w.kcal ?? ""}, ${w.elevFt ?? ""}`));
+  L.push("", "EVERY WORKOUT, NEWEST FIRST: date, start, kind, name, min, distance, avg HR, max HR, kcal, ft climbed, mile splits if recorded",
+    ...[...ws].reverse().map((w) => `${w.date}, ${w.start.slice(11, 16)}, ${w.sport}, ${w.name}, ${w.durationMin}, ${w.distance ? `${w.distance} ${w.distanceUnit}` : ""}, ${w.avgHr ?? ""}, ${w.maxHr ?? ""}, ${w.kcal ?? ""}, ${w.elevFt ?? ""}${w.splits?.length && (w.sport === "Run" || w.sport === "Bike") ? `, splits ${w.splits.map(([sec, mi]) => (mi >= 0.97 ? mmss(sec) : `${mmss(sec)} for ${mi} mi`)).join(" / ")}` : ""}`));
   return L.join("\n");
 }

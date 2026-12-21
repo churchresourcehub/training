@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { KEEP } from "@/lib/health";
+import { mileSplits } from "@/lib/health";
 
 // Reads a Health Auto Export JSON file in the browser, keeps only what the hub uses, and sends it one calendar year at a time.
 export default function Upload() {
@@ -20,13 +20,13 @@ export default function Upload() {
       const yr = (s: any) => String(s || "").slice(0, 4);
       const years = new Map<string, { metrics: Map<string, any>; workouts: any[] }>();
       const slot = (y: string) => { if (!years.has(y)) years.set(y, { metrics: new Map(), workouts: [] }); return years.get(y)!; };
-      for (const m of d.metrics || []) { if (!KEEP[m.name]) continue;
+      for (const m of d.metrics || []) { if (!m?.name) continue;
         for (const p of m.data || []) { const y = yr(p.date || p.sleepEnd); if (!/^\d{4}$/.test(y) || y < "2000") continue; const ms = slot(y).metrics;
           if (!ms.has(m.name)) ms.set(m.name, { name: m.name, units: m.units, data: [] }); const { source, ...rest } = p; ms.get(m.name).data.push(rest); } }
       // Workouts carry GPS routes and second-by-second heart rate. Only the summary fields are sent.
       const obj = (x: any) => (x && !Array.isArray(x) && typeof x === "object" ? { qty: x.qty, units: x.units } : undefined);
       for (const w of d.workouts || []) { const y = yr(w.start); if (!/^\d{4}$/.test(y)) continue;
-        slot(y).workouts.push({ id: w.id, name: w.name, start: w.start, end: w.end, duration: w.duration, location: w.location, distance: obj(w.distance), activeEnergyBurned: obj(w.activeEnergyBurned), totalEnergy: obj(w.totalEnergy), avgHeartRate: obj(w.avgHeartRate), maxHeartRate: obj(w.maxHeartRate), elevationUp: obj(w.elevationUp) }); }
+        slot(y).workouts.push({ id: w.id, name: w.name, start: w.start, end: w.end, duration: w.duration, location: w.location, distance: obj(w.distance), activeEnergyBurned: obj(w.activeEnergyBurned), totalEnergy: obj(w.totalEnergy), avgHeartRate: obj(w.avgHeartRate), maxHeartRate: obj(w.maxHeartRate), elevationUp: obj(w.elevationUp), hubSplits: mileSplits(w) }); }
       if (!years.size) throw new Error("Nothing the hub tracks was in that file.");
       const order = [...years.keys()].sort(); let points = 0, days = 0, first = "9999", last = "0000";
       for (const part of years.values()) { for (const m of part.metrics.values()) for (const p of m.data) { const d = String(p.date || "").slice(0, 10); if (d < first) first = d; if (d > last) last = d; }

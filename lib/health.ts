@@ -20,13 +20,31 @@ function miles(v: number, u = "") { u = u.toLowerCase(); return u === "km" ? v *
 function yards(v: number, u = "") { u = u.toLowerCase(); return u === "km" ? v * 1093.613 : u === "m" ? v * 1.093613 : u === "mi" ? v * 1760 : v; }
 const ms = (s: any) => Date.parse(String(s || "").replace(" ", "T").replace(/ ([+-]\d{2})(\d{2})$/, "$1:$2"));
 
+// Mile splits, from either the raw export (groups of per-km and per-mile items) or the condensed form the upload sends.
+export function mileSplits(w: any): [number, number, number][] | undefined {
+  let out: [number, number, number][] | undefined;
+  if (Array.isArray(w?.hubSplits)) out = w.hubSplits.filter((x: any) => Array.isArray(x) && x[0] > 0).map((x: any) => [Math.round(x[0]), r2(+x[1] || 1), Math.round(+x[2] || 0)]);
+  else {
+    const g = Array.isArray(w?.splits) ? w.splits.find((x: any) => x?.targetDistance?.units === "mi" && x?.distanceType !== "swimming" && Array.isArray(x.items)) : null;
+    if (g) out = g.items.map((it: any) => { const sec = num(it.activeDuration) ?? num(it.elapsedDuration) ?? 0, m = num(it.metrics?.distance) ?? 0;
+      return [Math.round(sec), r2(m / 1609.344), Math.round(num(it.metrics?.heartRateAverage) ?? 0)] as [number, number, number]; }).filter((x: number[]) => x[0] > 0 && x[1] > 0.02);
+  }
+  if (!out?.length) return undefined;
+  // When a workout has only a total distance (a treadmill, or one imported from another app), the export spreads the time evenly
+  // across the miles. Identical miles are that arithmetic, not something you ran, so they are not kept as splits.
+  const full = out.filter((x) => x[1] >= 0.97).map((x) => x[0]);
+  if (full.length >= 2 && Math.max(...full) - Math.min(...full) <= 1) return undefined;
+  return out;
+}
+
 export function parsePayload(body: any) {
   const root = body?.data ?? body ?? {};
   const byDate = new Map<string, { metrics: Record<string, Metric>; workouts: Workout[] }>();
   const slot = (d: string) => { if (!byDate.has(d)) byDate.set(d, { metrics: {}, workouts: [] }); return byDate.get(d)!; };
   let seen = 0;
   for (const m of root.metrics || []) {
-    const key = KEEP[m.name]; if (!key) continue;
+    if (!m?.name) continue;
+    const key = KEEP[m.name] || `x:${m.name}`; // anything the hub has no chart for is still kept, and shown on the day page
     const additive = ADD.includes(key); // summed within a day when the export isn't grouped by day
     for (const p of m.data || []) {
       const d = dateOf(p.date || p.sleepEnd || p.inBedEnd || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < "2000-01-01") continue;
@@ -63,6 +81,7 @@ export function parsePayload(body: any) {
     if (ah) out.avgHr = Math.round(ah); if (mh) out.maxHr = Math.round(mh);
     if (el) out.elevFt = Math.round(String(w.elevationUp?.units || "m").toLowerCase() === "ft" ? el : el * 3.28084);
     if (w.location) out.indoor = /indoor/i.test(String(w.location));
+    const sp = mileSplits(w); if (sp && !swim) out.splits = sp;
     slot(d).workouts.push(out);
   }
   return { byDate, seen };

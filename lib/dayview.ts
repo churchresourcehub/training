@@ -32,10 +32,17 @@ export async function dayView(date: string) {
     else { const v = before.slice(-30).map((d) => d.metrics[m.key]?.value).filter((x): x is number => x != null); if (v.length >= 5) s.avg30 = v.reduce((a, b) => a + b, 0) / v.length; }
     stats.push(s);
   }
+  // Everything else Apple Health recorded that day, which the hub keeps but has no chart for.
+  const pretty = (n: string) => { const t = n.replace(/^x:/, "").replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const unitOf = (u = "") => (u === "count" ? "" : u === "count/min" ? "per min" : u === "dBASPL" ? "dB" : u);
+  const others: Stat[] = Object.entries(bundle.day?.metrics || {}).filter(([k, m]) => k.startsWith("x:") && Number.isFinite(m.value)).sort(([a], [b]) => a.localeCompare(b)).map(([k, m]) => {
+    const v = before.slice(-30).map((d) => d.metrics[k]?.value).filter((x): x is number => x != null);
+    return { key: k, label: pretty(k), unit: unitOf(m.unit), digits: Number.isInteger(m.value) || Math.abs(m.value) >= 100 ? 0 : Math.abs(m.value) < 1 ? 2 : 1, value: m.value, avg30: v.length >= 5 ? v.reduce((a, b) => a + b, 0) / v.length : undefined };
+  });
   const workouts = bundle.day?.workouts || [];
   const reports: Report[] = SESSIONS.filter((s) => s.date === date).map((s) => report(s, workouts, bundle.log, t));
   const mins = (d: DayDoc) => d.workouts.filter((w) => sportOf(w) !== "Walk").reduce((a, w) => a + w.durationMin, 0);
   const load = { week: before.slice(-7).reduce((a, d) => a + mins(d), 0), month: before.slice(-28).reduce((a, d) => a + mins(d), 0) };
   const lastWorkout = [...before].reverse().find((d) => mins(d) > 0)?.date || null;
-  return { date, bundle, stats, workouts, reports, before, load, lastWorkout };
+  return { date, bundle, stats, others, workouts, reports, before, load, lastWorkout };
 }

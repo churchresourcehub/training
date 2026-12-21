@@ -1,5 +1,7 @@
 export type Metric = { value: number; unit?: string; extra?: Record<string, number> };
-export type Workout = { id: string; name: string; start: string; durationMin: number; distance?: number; distanceUnit?: string; kcal?: number; avgHr?: number; maxHr?: number; elevFt?: number; indoor?: boolean };
+export type Workout = { id: string; name: string; start: string; durationMin: number; distance?: number; distanceUnit?: string; kcal?: number; avgHr?: number; maxHr?: number; elevFt?: number; indoor?: boolean;
+  // mile splits when the watch recorded them: [seconds, miles covered (1 for a full mile), average heart rate or 0]
+  splits?: [number, number, number][] };
 export type DayDoc = { date: string; metrics: Record<string, Metric>; workouts: Workout[]; updatedAt?: string };
 // Health data is stored one file per year, so ten years of history is ten reads instead of thousands.
 export type YearDoc = { year: string; days: Record<string, DayDoc> };
