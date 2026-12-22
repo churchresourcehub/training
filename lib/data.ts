@@ -71,6 +71,12 @@ export async function lastRejected(): Promise<{ at: string; reason: string } | n
   if (DEMO) return null;
   return safe<any>("raw/rejected.json");
 }
+export type SyncKind = { at: string; metrics: string[]; workouts: number; sources: string[] };
+export async function lastByKind(): Promise<{ metrics: SyncKind | null; workouts: SyncKind | null }> {
+  if (DEMO) return { metrics: null, workouts: null };
+  const [metrics, workouts] = await Promise.all([safe<SyncKind>("raw/metrics.json"), safe<SyncKind>("raw/workouts.json")]);
+  return { metrics, workouts };
+}
 export async function lastKnock(): Promise<{ at: string; bytes: number } | null> {
   if (DEMO) return null;
   return safe<any>("raw/knock.json");

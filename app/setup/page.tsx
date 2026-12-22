@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { configStatus, storageCheck, lastSync, lastRejected, lastKnock } from "@/lib/data";
+import { configStatus, storageCheck, lastSync, lastRejected, lastKnock, lastByKind } from "@/lib/data";
 import Upload from "./upload";
 export const dynamic = "force-dynamic";
 
@@ -13,6 +13,7 @@ export default async function Setup() {
   const url = `https://${h.get("host") || "YOUR-SITE"}/api/ingest`;
   const none = Promise.resolve(null);
   const [store, last, rej, knock] = await Promise.all([c.blob ? storageCheck() : Promise.resolve({ ok: false, error: "No Blob store is connected to this project." }), c.blob ? lastSync() : none, c.blob ? lastRejected() : none, c.blob ? lastKnock() : none]);
+  const kinds = c.blob ? await lastByKind() : { metrics: null, workouts: null };
   const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const rejNewer = rej && (!last || rej.at > last.receivedAt);
   const S = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => <div className="status"><span className={"dot" + (ok ? " ok" : "")} /><span>{children}</span></div>;
@@ -28,6 +29,8 @@ export default async function Setup() {
             <S ok={c.ingest}>Health sync token</S>
             <S ok={!!last && !rejNewer}>{last ? `Last health sync: ${when(last.receivedAt)}, ${last.points} readings${last.via === "upload" ? " from a file upload" : ""}${last.points === 0 ? ". The export arrived but had nothing the hub recognizes, so check the selected metrics." : ""}` : "Last health sync: nothing received yet"}</S>
             {rejNewer ? <S ok={false}>An export was turned away at {when(rej!.at)}. {rej!.reason}</S> : null}
+            <S ok={!!kinds.metrics}>{kinds.metrics ? `Health numbers automation: ${when(kinds.metrics.at)}, ${kinds.metrics.metrics.length} metrics, from ${kinds.metrics.sources.join(", ") || "no named source"}` : "Health numbers automation: no export seen since this check was added"}</S>
+            <S ok={!!kinds.workouts}>{kinds.workouts ? `Workouts automation: ${when(kinds.workouts.at)}, ${kinds.workouts.workouts} workouts${kinds.workouts.sources.length ? `, from ${kinds.workouts.sources.join(", ")}` : ""}` : "Workouts automation: no export seen since this check was added"}</S>
             <S ok={!!knock}>{knock ? `Your phone last reached the hub ${when(knock.at)}` : "Your phone hasn't reached the hub yet. If you've run the automation, the URL in it is the first thing to check."}</S>
           </div>
           <p className="small mute" style={{ marginTop: 10 }}>Anything red is fixed in Vercel under Settings, Environment Variables, followed by a redeploy.</p></section>
