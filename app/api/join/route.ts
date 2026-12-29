@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookieFor, cookieOpts } from "@/lib/auth";
+import { readShare } from "@/lib/share";
 import { byInvite, changePerson, hashPass, sha } from "@/lib/people";
 // Someone opens their invite link and picks their own password. The link works once.
 export async function POST(req: Request) {
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
   if (pw.length < 8) return go(`/join/${encodeURIComponent(code)}?e=1`);
   const pass = hashPass(pw), ver = p.ver + 1, hash = sha(code);
   const all = await changePerson(p.id, (x) => (x.invite?.hash !== hash ? x : { ...x, pass, ver, invite: undefined, joined: x.joined || new Date().toISOString().slice(0, 10),
-    share: x.joined ? x.share : { steps: f.get("steps") === "on", workouts: f.get("workouts") === "on" } }));
+    ...(x.joined ? {} : { share: readShare(Object.fromEntries(f)), sharedAt: new Date().toISOString() }) }));
   if (all.find((x) => x.id === p.id)?.pass !== pass) return go("/join/expired");
   const cookie = await cookieFor(p.id, ver);
   if (!cookie) return go("/login");

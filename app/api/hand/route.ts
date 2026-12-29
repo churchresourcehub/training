@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { checkSun } from "@/lib/push";
 import { updateJson } from "@/lib/store";
 import { myId, pathFor } from "@/lib/people";
 import { saveDays } from "@/lib/ingest";
@@ -21,6 +22,7 @@ export async function POST(req: Request) {
   }
   if (!Object.keys(metrics).length && !workouts.length) return NextResponse.json({ error: "Fill in at least one box." }, { status: 400 });
   await saveDays(who, new Map([[b.date, { metrics, workouts }]]));
+  after(() => checkSun(who));
   return NextResponse.json({ ok: true });
 }
 // Only workouts typed in by hand can be removed. Synced ones would come straight back.

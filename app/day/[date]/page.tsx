@@ -7,6 +7,8 @@ import { sumTotals } from "@/lib/types";
 import { SportIcon, Check, Bowl } from "../../icons";
 import { Feel } from "../../today-client";
 import Read from "./read";
+import { AiAsk } from "../../ai-ask";
+import { me } from "@/lib/people";
 import { RemoveWorkout } from "../../enter/form";
 export const dynamic = "force-dynamic";
 
@@ -30,7 +32,7 @@ export default async function Day({ params }: { params: Promise<{ date: string }
   const { date } = await params; const t = today();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T12:00:00Z")) || date > t) notFound();
   const cfg = configStatus();
-  const [v, read] = await Promise.all([dayView(date), loadRead(date)]);
+  const [p, v, read] = await Promise.all([me(), dayView(date), loadRead(date)]);
   const food = v.bundle.food?.entries || [], totals = sumTotals(food), log = v.bundle.log;
   const shown = v.workouts.filter((w) => w.durationMin >= 1); // watch transitions and mis-taps record as zero-minute workouts
   const burn = v.stats.find((s) => s.key === "totalKcal"), active = v.stats.find((s) => s.key === "activeKcal"), wkKcal = shown.reduce((a, w) => a + (w.kcal || 0), 0);
@@ -53,7 +55,7 @@ export default async function Day({ params }: { params: Promise<{ date: string }
     </div>
     <div className="cols">
       <div>
-        <Read date={date} initial={read} ready={cfg.anthropic} hasData={hasData} key={date} />
+        {p.ai || read || !hasData ? <Read date={date} initial={read} ready={cfg.anthropic} hasData={hasData} key={date} /> : <AiAsk on={false} />}
         <section className="panel"><h2 className="head t-move">Training</h2>
           {burn || wkKcal ? <div className="macros" style={{ marginTop: 10 }}>
             {burn ? <div><b className="bib">{f(burn.value)}</b>kcal burned, whole day</div> : null}

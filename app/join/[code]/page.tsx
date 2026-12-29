@@ -1,5 +1,7 @@
 import { Brand } from "../../nav";
 import { byInvite } from "@/lib/people";
+import { EVERYTHING } from "@/lib/share";
+import { ShareList } from "../../share-list";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Join Monday", referrer: "no-referrer" as const, robots: { index: false } };
 export default async function Join({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ e?: string }> }) {
@@ -14,13 +16,13 @@ export default async function Join({ params, searchParams }: { params: Promise<{
       <label>Choose a password, 8 characters or more<input type="password" name="password" autoComplete="new-password" minLength={8} required /></label>
       {sp.e ? <p className="warn small" role="alert">That password was too short.</p> : null}
       {p.joined ? null : <div className="panel" style={{ padding: 16 }}>
-        <p className="head" style={{ fontSize: 16 }}>What the group sees in Challenges</p>
-        <label className="check"><input type="checkbox" name="steps" defaultChecked />My step counts</label>
-        <label className="check"><input type="checkbox" name="workouts" defaultChecked />How many workouts I did and how long they were</label>
-        <p className="small mute" style={{ marginTop: 12 }}>Your weight, food, sleep and heart rate never show to anyone else in the app. Whoever runs Monday also runs the storage it lives in, so they could open those files if they went looking.</p>
-        <p className="small mute" style={{ marginTop: 8 }}>Food photos, and any day you ask Monday to explain, go to Claude to be read.</p>
+        <p className="head" style={{ fontSize: 17 }}>What friends can see</p>
+        <p className="small mute" style={{ marginTop: 6 }}>Friends are everyone who has joined this Monday. These start on. Turn off anything you'd rather keep to yourself. You can change them any time, and turning one off hides past days too.</p>
+        <ShareList share={EVERYTHING} />
+        <p className="small mute" style={{ marginTop: 12 }}>Whatever you hide here is hidden in the app. Whoever runs Monday also runs the storage it lives in, so they could open those files if they went looking.</p>
+        <p className="small mute" style={{ marginTop: 8 }}>Monday will ask before it sends any photo or number to an AI service. You can delete your account and data from the You page.</p>
       </div>}
-      <div className="row-btns" style={{ marginTop: 0 }}><button className="btn go">{p.joined ? "Set password" : "Join"}</button></div>
+      <div className="row-btns" style={{ marginTop: 0 }}><button className="btn go">{p.joined ? "Set password" : "Join and share these"}</button></div>
     </form>
   </main>);
 }

@@ -49,3 +49,13 @@ export function EntryControls({ date, id, scale }: { date: string; id: string; s
     <button className="btn sm" disabled={busy} onClick={() => { if (window.confirm("Delete this meal?")) call("DELETE", {}); }}>Delete meal</button>
   </div>);
 }
+
+export function ByHand({ date }: { date: string }) {
+  const blank = { title: "", kcal: "", protein: "", carbs: "", fat: "" }, [v, setV] = useState(blank), [busy, setBusy] = useState(false), [err, setErr] = useState(""), router = useRouter();
+  async function save(e: React.FormEvent) { e.preventDefault(); setBusy(true); setErr("");
+    try { const r = await fetch("/api/food", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hand: v, date }) }), j = await r.json(); if (!r.ok) throw new Error(j.error); setV(blank); router.refresh(); } catch (e: any) { setErr(e.message || "That didn't save. Try again."); } setBusy(false); }
+  return (<details className="panel"><summary className="head">Type a meal in</summary><form onSubmit={save} style={{ display: "grid", gap: 12, marginTop: 14 }}>
+    <label>What was it?<input type="text" maxLength={80} value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} /></label>
+    <div className="mgrid" style={{ marginTop: 0 }}>{([["kcal", "Calories"], ["protein", "Protein, g"], ["carbs", "Carbs, g"], ["fat", "Fat, g"]] as const).map(([k, l]) => <label key={k}>{l}<input type="number" inputMode="numeric" min="0" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></label>)}</div>
+    <div><button className="btn go" disabled={busy || !v.title.trim()}>Save meal</button>{err ? <span className="small warn" role="alert" style={{ marginLeft: 10 }}>{err}</span> : null}</div></form></details>);
+}

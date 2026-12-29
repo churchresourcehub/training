@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { checkSun } from "@/lib/push";
 import { updateJson, readJson, putPhoto, deletePhoto } from "@/lib/store";
-import { mine } from "@/lib/people";
+import { mine, me, needAi } from "@/lib/people";
 import { today, nowTime } from "@/lib/dates";
 import { claudeJson } from "@/lib/claude";
 import type { FoodDoc, FoodEntry, FoodItem, Totals } from "@/lib/types";
@@ -31,9 +32,17 @@ function totals(items: any[]): Totals {
 }
 
 export async function POST(req: Request) {
+  const at = await mine(), who = await me();
+  const { image, note, date, hand } = await req.json();
+  if (hand) { // typed in, with nothing sent anywhere
+    const n = (v: any, hi: number) => Math.max(0, Math.min(hi, Math.round(Number(v)) || 0)), title = String(hand.title || "").trim().slice(0, 80); if (!title) return NextResponse.json({ error: "Say what it was." }, { status: 400 });
+    const t = { kcal: n(hand.kcal, 10000), protein: n(hand.protein, 1000), carbs: n(hand.carbs, 2000), fat: n(hand.fat, 1000), fiber: 0 }, d = /^\d{4}-\d{2}-\d{2}$/.test(date || "") && date <= today() ? date : today();
+    const entry: FoodEntry = { id: crypto.randomUUID(), time: nowTime(), title, items: [{ name: title, portion: "typed in", ...t }], totals: t, photo: false, scale: 1 };
+    await updateJson<FoodDoc>(at(`food/${d}.json`), { date: d, entries: [] }, (cur) => ({ ...cur, entries: [...cur.entries, entry] }));
+    after(() => checkSun(who.id)); return NextResponse.json({ ok: true, entry });
+  }
+  const no = needAi(who); if (no) return no;
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "ANTHROPIC_API_KEY is not set in Vercel yet. See Setup." }, { status: 500 });
-  const at = await mine();
-  const { image, note, date } = await req.json();
   if (!image && !note) return NextResponse.json({ error: "Add a photo or a description." }, { status: 400 });
   const content: any[] = [];
   if (image) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: String(image).replace(/^data:image\/\w+;base64,/, "") } });
@@ -69,6 +78,7 @@ export async function POST(req: Request) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(date || "") ? date : today();
   const entry: FoodEntry = { id, time: nowTime(), title: String(parsed.title || note || "Meal"), note: note || undefined, items, totals: totals(items), confidence: parsed.confidence, caveat: parsed.caveat, photo: !!image, scale: 1 };
   await updateJson<FoodDoc>(at(`food/${d}.json`), { date: d, entries: [] }, (cur) => ({ ...cur, entries: [...cur.entries, entry] }));
+  after(() => checkSun(who.id));
   return NextResponse.json({ ok: true, entry });
 }
 

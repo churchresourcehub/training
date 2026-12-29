@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { checkSun } from "@/lib/push";
 import { writeJson } from "@/lib/store";
 import { ingestPayload } from "@/lib/ingest";
 import { bySyncKey, pathFor } from "@/lib/people";
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
   }
   try {
     const r = await ingestPayload(who, body, "phone");
+    after(() => checkSun(who));
     return NextResponse.json({ ok: true, ...r });
   } catch (e: any) {
     last[`${who}/rejected`] = 0; // always record a failure, even inside the one-a-minute window

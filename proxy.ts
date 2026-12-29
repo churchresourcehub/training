@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { OPEN, readCookie } from "./lib/auth";
-const PUBLIC = [/^\/login$/, /^\/api\/login$/, /^\/join\//, /^\/api\/join$/, /^\/api\/ingest$/, /^\/_next\//, /^\/favicon\.ico$/, /^\/icon/, /^\/apple-icon/, /^\/manifest\.webmanifest$/];
+const PUBLIC = [/^\/login$/, /^\/api\/login$/, /^\/join\//, /^\/api\/join$/, /^\/api\/ingest$/, /^\/_next\//, /^\/favicon\.ico$/, /^\/icon/, /^\/apple-icon/, /^\/manifest\.webmanifest$/, /^\/sw\.js$/];
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (OPEN || PUBLIC.some((r) => r.test(pathname))) return NextResponse.next();

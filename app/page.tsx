@@ -2,7 +2,10 @@ import { loadDays, loadSettings, configStatus, lastSync, loadMeasures } from "@/
 import { today, lastNDays, addDays, weekday, weekdayLong, pretty, dayNum, daysUntil, mondayOf, hm } from "@/lib/dates";
 import { sumTotals, FEEL, SITES } from "@/lib/types";
 import { SESSIONS as PLAN, WEEKS, RACES, PLAN_START, SEASON_END, weekOf, dayPlan, isOptionalDay, sportOf, color, label, report, type Report } from "@/lib/plan";
-import { Spark, Glance, StackBars, FuelBars } from "./charts";
+import { Spark, Line, StackBars, FuelBars } from "./charts";
+import { Scene, GoalBars, sunWords } from "./sunrise";
+import { me } from "@/lib/people";
+import { sunOf } from "@/lib/sun";
 import { SportIcon, Check, Bowl } from "./icons";
 import { Feel, MarkDone, Optional } from "./today-client";
 export const dynamic = "force-dynamic";
@@ -16,7 +19,8 @@ export default async function Page() {
   const dates = lastNDays(56, t);
   const mon = mondayOf(t);
   const week = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
-  const [rows, settings, sync, measures] = await Promise.all([loadDays([...dates, ...week.filter((d) => d > t)]), loadSettings(), lastSync(), loadMeasures()]);
+  const [person, rows, settings, sync, measures] = await Promise.all([me(), loadDays([...dates, ...week.filter((d) => d > t)]), loadSettings(), lastSync(), loadMeasures()]);
+  const sun = await sunOf(person, t, "self");
   const mine = settings.followPlan, SESSIONS = mine ? PLAN : []; // someone not on the plan never sees its sessions, or gets marked as missing them
   const by = Object.fromEntries(rows.map((r) => [r.date, r]));
   const T = by[t];
@@ -88,14 +92,15 @@ export default async function Page() {
     {settings.unset ? <section className="panel nudge"><div><h2 className="head">Pick your own targets</h2><p className="small mute" style={{ marginTop: 4 }}>The calorie and protein numbers below are placeholders until you do.</p></div><a className="btn go sm" href="/settings">Set targets</a></section> : null}
     <div className="cols">
       <div>
-        <div className="glance">
-          <Glance icon="flame" title="Calories" href="/log" frac={food.kcal / settings.kcalTarget} color={left < 0 ? "var(--run)" : "var(--bike)"} big={n0(Math.abs(left))} small={left < 0 ? "over" : "left"} foot={`${n0(food.kcal)} eaten`} sub={`of ${n0(settings.kcalTarget)}`} />
-          <Glance icon="food" title="Protein" href="/log" frac={food.protein / settings.proteinTarget} color="var(--fuel)" big={n0(food.protein)} small="grams" foot={`${n0(Math.max(0, settings.proteinTarget - food.protein))} g to go`} sub={`of ${n0(settings.proteinTarget)} g`} />
-          <Glance icon="move" title="Steps" href={`/day/${t}`} frac={(m(t, "steps") || 0) / 8000} color="var(--swim)" big={n0(m(t, "steps"))} foot={avg("steps", 7) != null ? `${n0(avg("steps", 7))} a day` : "No steps yet"} sub={avg("steps", 7) != null ? "7-day average" : "synced or typed in"} />
-          <Glance icon="bed" title="Sleep" href={`/day/${t}`} frac={slept == null ? null : slept / 8} color="var(--rest)" big={slept == null ? "–" : slept.toFixed(1)} small="hours" foot={avg("sleep", 7) != null ? `${n0(avg("sleep", 7), 1)} h a night` : "No sleep yet"} sub={avg("sleep", 7) != null ? "7-night average" : "wear a watch to bed"} />
-          <Glance icon="chart" title="Training" href="/workouts" frac={doneMin / Math.max(plannedMin || 150, 1)} color="var(--fuel)" big={hm(doneMin)} small="this week" foot={plannedMin ? `${hm(plannedMin)} planned` : "2:30 is a good week"} sub={plannedMin ? "this week" : "150 minutes"} />
-          <Glance icon="heart" title="Resting HR" href="/history" frac={rhr ? rhr.pos : null} color="var(--run)" zones={["var(--swim)", "var(--fuel)", "var(--bike)", "var(--run)"]} big={rhr ? n0(rhr.v) : "–"} small="bpm" foot={rhr ? `${n0(rhr.lo)} to ${n0(rhr.hi)}` : "No reading yet"} sub={rhr ? "your 8-week range" : "from a watch"} />
-        </div>
+        <section className="panel day"><Scene frac={sun.frac} full={sun.full} label={`Today: ${sunWords(sun)}`} /><div className="in">
+          <div className="ch-head"><h2 className="head">{sunWords(sun)}</h2><a className="link small" href="/you#goals">Change goals</a></div><GoalBars goals={sun.goals} /></div></section>
+        <section className="panel">
+          <Line name="Calories" href="/log" frac={food.kcal / settings.kcalTarget} color={left < 0 ? "var(--run)" : "var(--bike)"} big={n0(food.kcal)} unit={`of ${n0(settings.kcalTarget)}`} note={left < 0 ? `${n0(-left)} over your target` : `${n0(left)} left today`} />
+          <Line name="Protein" href="/log" frac={food.protein / settings.proteinTarget} color="var(--fuel)" big={n0(food.protein)} unit={`of ${n0(settings.proteinTarget)} g`} note={food.protein >= settings.proteinTarget ? "Target reached" : `${n0(settings.proteinTarget - food.protein)} g to go`} />
+          <Line name="Sleep" href={`/day/${t}`} frac={slept == null ? null : slept / 8} color="var(--rest)" big={slept == null ? "–" : slept.toFixed(1)} unit="hours" note={avg("sleep", 7) != null ? `${n0(avg("sleep", 7), 1)} a night over the last week` : "Comes from a watch, or type it in"} />
+          <Line name="Training this week" href="/workouts" frac={doneMin / Math.max(plannedMin || 150, 1)} color="var(--run)" big={hm(doneMin)} unit={plannedMin ? `of ${hm(plannedMin)}` : "hours"} note={plannedMin ? "Done against the plan" : "2:30 is a good week"} />
+          <Line name="Resting heart rate" href="/history" at={rhr ? rhr.pos : null} color="var(--swim)" big={rhr ? n0(rhr.v) : "–"} unit="bpm" note={rhr ? `Between ${n0(rhr.lo)} and ${n0(rhr.hi)} over 8 weeks` : "Comes from a watch"} />
+        </section>
 
         <section className="panel">
           <h2 className="head t-move">{!mine ? "Move today" : !started ? "Before the plan starts" : optional && !todayRep.length ? "Today is optional" : "Today's training"}</h2>
@@ -146,7 +151,7 @@ export default async function Page() {
         {mine ? <section className="panel">
           <h2 className="head t-flag">Season</h2>
           <div className="season-wrap">
-            <div className="season">{phases.map((p, i) => <span key={p.p} className="ph" style={{ flex: p.n, background: i % 2 ? "var(--raised)" : "light-dark(#dcdce2,#474747)" }}>{p.n >= 5 ? p.p : ""}</span>)}</div>
+            <div className="season">{phases.map((p, i) => <span key={p.p} className="ph" style={{ flex: p.n, background: i % 2 ? "var(--raised)" : "light-dark(#cfd6ea,#3a4170)" }}>{p.n >= 5 ? p.p : ""}</span>)}</div>
             {RACES.map((r) => <span key={r.name} className="flag" style={{ left: `calc(${pos(r.date)}% - 2px)`, background: r.color }} />)}
             {started ? <span className="now" style={{ left: `${pos(t)}%` }} aria-label="Today" /> : null}
           </div>

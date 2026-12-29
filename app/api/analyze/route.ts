@@ -5,7 +5,7 @@ import { today, weekdayLong } from "@/lib/dates";
 import { sportOf } from "@/lib/plan";
 import { sumTotals, FEEL, type DayRead } from "@/lib/types";
 import { claudeJson } from "@/lib/claude";
-import { mine } from "@/lib/people";
+import { mine, me, needAi } from "@/lib/people";
 import { loadSettings } from "@/lib/data";
 export const maxDuration = 60;
 
@@ -24,6 +24,7 @@ Give a headline (one sentence, under 90 characters, the main thing about this da
 const n = (v: number | undefined, d = 0) => (v == null ? "none" : v.toFixed(d));
 
 export async function POST(req: Request) {
+  const no = needAi(await me()); if (no) return no;
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "ANTHROPIC_API_KEY is not set in Vercel yet. See Setup." }, { status: 500 });
   const { date } = await req.json().catch(() => ({}));
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "") || date > today()) return NextResponse.json({ error: "Pick a day that has already happened." }, { status: 400 });

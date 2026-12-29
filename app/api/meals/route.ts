@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { checkSun } from "@/lib/push";
 import { updateJson } from "@/lib/store";
 import { kitchen, loadRecipes } from "@/lib/kitchen";
 import { mondayOf, today, nowTime } from "@/lib/dates";
@@ -16,6 +17,7 @@ export async function POST(req: Request) {
     const v = (x: number) => Math.round(x * n * 10) / 10, totals = { kcal: v(r.per.kcal), protein: v(r.per.protein), carbs: v(r.per.carbs), fat: v(r.per.fat), fiber: v(r.per.fiber || 0) };
     const entry: FoodEntry = { id: crypto.randomUUID(), time: nowTime(), title: r.title, items: [{ name: r.title, portion: n === 1 ? "1 serving" : `${n} servings`, ...totals }], totals, caveat: "Taken from the recipe card.", photo: false, scale: 1 };
     await updateJson<FoodDoc>((await mine())(`food/${date}.json`), { date, entries: [] }, (cur) => ({ ...cur, entries: [...cur.entries, entry] }));
+    after(() => checkSun(k.p.id));
     return NextResponse.json({ ok: true });
   }
   if (b.op !== "add" && b.op !== "remove" && b.op !== "serves") return bad("Unknown request.");

@@ -3,7 +3,8 @@ import { loadHealth } from "./data";
 import { loadPeople, nameOf, shade, pathFor, type Person } from "./people";
 import { sportOf } from "./plan";
 import { addDays, mondayOf, lastNDays } from "./dates";
-import type { MovesDoc } from "./types";
+import { EVERYTHING, shareOf, type Share } from "./share";
+import type { DayDoc, MovesDoc } from "./types";
 
 // Everything the group sees is worked out here, from two shared things only: steps, and how many workouts for how long.
 export type Kind = "steps" | "days" | "workouts" | "minutes";
@@ -17,15 +18,17 @@ export type Move = { steps: number; n: number; min: number };
 type Log = Record<string, Move>;
 const none: Move = { steps: 0, n: 0, min: 0 };
 
-export async function loadMoves(p: Person, dates: string[]): Promise<Log> {
-  if (!p.share.steps && !p.share.workouts) return {};
+// Short scraps are mis-taps, and a watch files every stroll as a walk, so a walk needs 20 minutes to count as a workout.
+export function movesOf(day: DayDoc | null, extra: Move | { n: number; min: number } | undefined, s: Share = EVERYTHING): Move {
+  const ws = s.workouts ? (day?.workouts || []).filter((w) => w.durationMin >= (sportOf(w) === "Walk" ? 20 : 10)) : [], x = s.workouts ? extra : undefined;
+  return { steps: s.steps ? Math.round(day?.metrics.steps?.value || 0) : 0, n: ws.length + (x?.n || 0), min: ws.reduce((a, w) => a + w.durationMin, 0) + (x?.min || 0) };
+}
+export async function loadMoves(p: Person, dates: string[], s: Share): Promise<Log> {
+  if (!s.steps && !s.workouts) return {};
   const [days, extra] = await Promise.all([loadHealth(dates, p.id).catch(() => dates.map(() => null)), readJson<MovesDoc>(pathFor(p.id, "moves.json")).then((r) => r.data?.days || {}).catch(() => ({} as MovesDoc["days"]))]);
   const out: Log = {};
   dates.forEach((d, i) => {
-    // Short scraps are mis-taps, and a watch files every stroll as a walk, so a walk needs 20 minutes to count as a workout.
-    const ws = p.share.workouts ? (days[i]?.workouts || []).filter((w) => w.durationMin >= (sportOf(w) === "Walk" ? 20 : 10)) : [];
-    const x = p.share.workouts ? extra[d] : undefined;
-    const m = { steps: p.share.steps ? Math.round(days[i]?.metrics.steps?.value || 0) : 0, n: ws.length + (x?.n || 0), min: ws.reduce((a, w) => a + w.durationMin, 0) + (x?.min || 0) };
+    const m = movesOf(days[i], extra[d], s);
     if (m.steps || m.n) out[d] = m;
   });
   return out;
@@ -61,8 +64,9 @@ export function scoreOf(c: Challenge, log: Log, today: string): number {
   if (c.kind === "days") return Object.entries(log).filter(([d, m]) => d >= c.start && d <= to && m.steps >= (c.daily || STEP_DAY)).length;
   const t = total(log, c.start, to); return c.kind === "steps" ? t.steps : c.kind === "workouts" ? t.n : t.min;
 }
-export type Member = { id: string; name: string; color: string; share: Person["share"]; log: Log };
-export async function loadGroup(today: string): Promise<Member[]> {
+export type Member = { id: string; name: string; color: string; share: Share; log: Log };
+// You always see your own numbers in full. Everyone else's are cut down to what they share.
+export async function loadGroup(today: string, viewer: string): Promise<Member[]> {
   const people = (await loadPeople()).filter((p) => p.joined), dates = lastNDays(400, today);
-  return Promise.all(people.map(async (p) => ({ id: p.id, name: nameOf(p), color: shade(p.color), share: p.share, log: await loadMoves(p, dates) })));
+  return Promise.all(people.map(async (p) => ({ id: p.id, name: nameOf(p), color: shade(p.color), share: shareOf(p), log: await loadMoves(p, dates, p.id === viewer ? EVERYTHING : shareOf(p)) })));
 }

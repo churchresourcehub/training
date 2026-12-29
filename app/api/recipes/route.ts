@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { readJson, updateJson } from "@/lib/store";
-import { me } from "@/lib/people";
+import { updateJson } from "@/lib/store";
+import { me, needAi } from "@/lib/people";
+import { loadRecipes } from "@/lib/kitchen";
 import { OWNER } from "@/lib/auth";
 import { claudeJson } from "@/lib/claude";
 import { readLink, parseLink, siteOf, LinkError, type Found } from "@/lib/link";
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
   if (b.op === "starters") { await updateJson<RecipeDoc>(RECIPES, { items: [] }, (d) => ({ items: [...d.items, ...starters(p.id).filter((s) => !d.items.some((x) => x.id === s.id)).map((s) => ({ ...s, at: stamp }))] })); return NextResponse.json({ ok: true }); }
   let r: ReturnType<typeof shape>, extra: Pick<Recipe, "source" | "note"> = {};
   if (b.op === "read") {
+    const no = needAi(p); if (no) return no;
     let text = String(b.text || "").trim().slice(0, 12000), raw = String(b.link || "").trim().slice(0, 2000);
     if (!raw && /^https?:\/\/\S+$/i.test(text)) { raw = text; text = ""; } // a link dropped in the big box still counts
     if (!text && !b.image && !raw) return bad("Paste a link or a recipe, describe one, or add a photo.");
@@ -45,7 +47,7 @@ export async function POST(req: Request) {
     if (link) {
       try { got = await readLink(link); } catch (e) { if (!text && !b.image) return bad(`${e instanceof LinkError ? e.message : "That link couldn't be read."} ${FALLBACK}`, 422); }
       const url = got?.url || link.toString().slice(0, 500);
-      if (!text && !b.image) { const dup = (await readJson<RecipeDoc>(RECIPES)).data?.items.find((x) => x.source?.url === url); if (dup) return NextResponse.json({ ok: true, id: dup.id, had: true }); }
+      if (!text && !b.image) { const dup = (await loadRecipes()).find((x) => x.source?.url === url); if (dup) return NextResponse.json({ ok: true, id: dup.id, had: true }); }
       extra.source = { url, site: got?.site || siteOf(link) };
     }
     const content: any[] = []; if (b.image) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: String(b.image).replace(/^data:image\/\w+;base64,/, "") } });
@@ -63,6 +65,7 @@ export async function POST(req: Request) {
   } else { r = shape(b); if (!r) return bad("Give it a name."); if (!r.ingredients.length) return bad("Add at least one ingredient."); }
   const id = b.op === "edit" ? String(b.id) : crypto.randomUUID();
   let found = b.op !== "edit";
+  if (b.op === "edit" && !(await loadRecipes()).some((x) => x.id === id)) return bad("That recipe is gone.", 404);
   await updateJson<RecipeDoc>(RECIPES, { items: [] }, (d) => b.op === "edit" ? { items: d.items.map((x) => { if (x.id !== id) return x; found = true; return { ...x, ...r!, minutes: r!.minutes, per: r!.per }; }) } : { items: [...d.items, { ...r!, ...extra, id, by: p.id, at: stamp }] });
   return found ? NextResponse.json({ ok: true, id }) : bad("That recipe is gone.", 404);
 }

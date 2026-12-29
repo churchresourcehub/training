@@ -4,10 +4,14 @@ import { randomBytes, scryptSync, timingSafeEqual, createHash } from "crypto";
 import { readJson, updateJson } from "./store";
 import { OWNER, OPEN, readCookie } from "./auth";
 import { DEMO } from "./demo";
+import type { Share, Goals } from "./share";
 
 // Who uses Monday. Names live here, in private storage, and never in the code.
-export type Share = { steps: boolean; workouts: boolean };
-export type Person = { id: string; name: string; color: string; kitchen: string; share: Share; ver: number;
+export type Person = { id: string; name: string; color: string; kitchen: string; share: Partial<Share>; ver: number;
+  sharedAt?: string; // when they last saved the sharing switches
+  goals?: Partial<Goals>; alerts?: string[]; // whose full suns they want to hear about
+  ai?: string; // when they agreed to have things read by Claude
+ 
   joined?: string; pass?: string; invite?: { hash: string; until: string }; sync?: { hash: string; at: string } };
 type Doc = { people: Person[] };
 const FILE = "people.json";
@@ -28,12 +32,15 @@ export async function loadPeople(): Promise<Person[]> { return DEMO ? [owner()] 
 export async function changePeople(fn: (p: Person[]) => Person[]) { cache = null; const d = await updateJson<Doc>(FILE, { people: [] }, (cur) => ({ people: fn(fix(cur)) })); cache = null; return d.people; }
 export const changePerson = (id: string, fn: (p: Person) => Person) => changePeople((all) => all.map((p) => (p.id === id ? fn(p) : p)));
 
-// A page makes many reads at once, so the list is kept for a few seconds rather than fetched for each.
+// A page makes many reads at once, so the list is kept for one second rather than fetched for each. Longer would let a removed person linger.
 let cache: { at: number; p: Promise<Person[]> } | null = null;
 function people() {
-  if (!cache || Date.now() - cache.at > 5000) { const p = loadPeople(); cache = { at: Date.now(), p }; p.catch(() => { cache = null; }); }
+  if (!cache || Date.now() - cache.at > 1000) { const p = loadPeople(); cache = { at: Date.now(), p }; p.catch(() => { cache = null; }); }
   return cache.p;
 }
+
+// Nothing is sent to Claude for someone who hasn't said yes to it. Every route that uses Claude asks here first.
+export const needAi = (p: Person) => (p.ai ? null : Response.json({ error: "Monday needs your OK before it sends anything to Claude. You can give it on the You page.", needAi: true }, { status: 403 }));
 
 // The signed-in person's id, or a trip to the login page. Everything personal goes through this.
 export async function myId(): Promise<string> {
@@ -63,7 +70,7 @@ export const newId = () => randomBytes(5).toString("hex");
 const WEEK2 = 14 * 86400000;
 export function newInvite() { const code = secret(); return { code, invite: { hash: sha(code), until: new Date(Date.now() + WEEK2).toISOString() } }; }
 export function addPerson(all: Person[], id: string, name: string, kitchen: string, invite: Person["invite"]): Person[] {
-  return [...all, { id, name, color: COLORS[all.length % COLORS.length], kitchen: kitchen === "own" ? id : kitchen, share: { steps: true, workouts: true }, ver: 0, invite }];
+  return [...all, { id, name, color: COLORS[all.length % COLORS.length], kitchen: kitchen === "own" ? id : kitchen, share: {}, ver: 0, invite }];
 }
 export async function byInvite(code: string) { const h = sha(code); return (await loadPeople()).find((p) => p.invite?.hash === h && p.invite.until > new Date().toISOString()) || null; }
 

@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { checkSun } from "@/lib/push";
 import { updateJson } from "@/lib/store";
-import { mine } from "@/lib/people";
+import { mine, myId } from "@/lib/people";
 import { SESSIONS } from "@/lib/plan";
 import type { DayLog, MovesDoc } from "@/lib/types";
 // Saves what you tell the hub about a day: feel, note, optional routines, hand-marked sessions.
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
   if (b.addExtra || b.removeExtra || b.mark) {
     const mins = [...next.extras.map((x) => x.min), ...next.manual.map((s) => SESSIONS.find((x) => x.date === date && x.sport === s)?.min || 0)].filter((m) => m > 0);
     await updateJson<MovesDoc>(at("moves.json"), { days: {} }, (cur) => { if (mins.length) cur.days[date] = { n: mins.length, min: mins.reduce((a, x) => a + x, 0) }; else delete cur.days[date]; return cur; });
+    const who = await myId(); after(() => checkSun(who));
   }
   return NextResponse.json({ ok: true, log: next });
 }

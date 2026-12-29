@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { me, needAi } from "@/lib/people";
 import { loadHistory } from "@/lib/data";
 import { buildPack } from "@/lib/ask";
 import { today } from "@/lib/dates";
@@ -14,6 +15,7 @@ const SYSTEM = `You answer questions about one person's own training and health 
 In "days", give each day a label of a few words on why it matters. List up to 6 days that the answer names, most important first. Use an empty list when no single day applies.`;
 
 export async function POST(req: Request) {
+  const no = needAi(await me()); if (no) return no;
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "ANTHROPIC_API_KEY is not set in Vercel yet. See Setup." }, { status: 500 });
   const { question } = await req.json().catch(() => ({}));
   const q = String(question || "").trim().slice(0, 300);

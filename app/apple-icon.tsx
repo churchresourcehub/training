@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 export const size = { width: 180, height: 180 };
 export const contentType = "image/png";
 export default function Icon() {
-  return new ImageResponse(<div style={{ width: "100%", height: "100%", display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 7, paddingBottom: 46, background: "linear-gradient(180deg, #ff9a56, #ff4d6d)" }}>
-    {[92, 44, 56, 38, 62, 32, 26].map((h, i) => <div key={i} style={{ width: 13, height: h, borderRadius: 7, background: i ? "rgba(255,255,255,.55)" : "#ffffff" }} />)}
+  return new ImageResponse(<div style={{ width: "100%", height: "100%", display: "flex", background: "linear-gradient(180deg, #232a5c, #3f4a96)" }}>
+    <svg width="180" height="180" viewBox="0 0 32 32"><path d="M8 20a8 8 0 0116 0z" fill="#ffc04d" /><path d="M5 23.5h22" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" /><path d="M16 5.5v3M7.2 9.2l2 2.1M24.8 9.2l-2 2.1" stroke="#ffc04d" strokeWidth="2.4" strokeLinecap="round" /></svg>
   </div>, size);
 }

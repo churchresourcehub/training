@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Share } from "@/lib/people";
+import { CATS, type Goals, type Share } from "@/lib/share";
+import { ShareList } from "../share-list";
 async function send(url: string, body: any) { const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "That didn't save. Try again."); return j; }
 function useSend() {
   const router = useRouter(), [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
@@ -15,11 +16,26 @@ export function Name({ name }: { name: string }) {
     <label className="sr" htmlFor="nm">Your name</label><input id="nm" type="text" value={v} maxLength={30} onChange={(e) => setV(e.target.value)} placeholder="What the group calls you" />
     <div className="row-btns"><button className="btn sm" disabled={busy || !v.trim() || v === name}>Save name</button></div>{note}</form>);
 }
-export function Sharing({ share }: { share: Share }) {
-  const [s, setS] = useState(share), { go, note } = useSend();
-  const flip = async (k: keyof Share) => { const n = { ...s, [k]: !s[k] }; setS(n); if (!(await go("/api/me", { share: n }))) setS(s); };
-  return (<div><label className="check"><input type="checkbox" checked={s.steps} onChange={() => flip("steps")} />My step counts</label>
-    <label className="check"><input type="checkbox" checked={s.workouts} onChange={() => flip("workouts")} />How many workouts I did and how long they were</label>{note}</div>);
+// The first time, nothing changes until Save is pressed. After that each switch saves as it moves.
+export function Sharing({ share, now, fresh }: { share: Share; now: Share; fresh: boolean }) {
+  const [s, setS] = useState(share), { go, busy, note } = useSend(), [first, setFirst] = useState(fresh);
+  const flip = async (k: keyof Share) => { const n = { ...s, [k]: !s[k] }; setS(n); if (!first && !(await go("/api/me", { share: n }, n[k] ? "Friends can see this now." : "Hidden, past days included."))) setS(s); };
+  const seen = CATS.filter(([k]) => now[k]).map(([k, n]) => (k === "recipes" ? "recipes you add" : n.toLowerCase()));
+  return (<div>{first ? <p className="linkbox small"><strong>Nothing below is saved yet.</strong> Right now friends see {seen.length ? seen.join(", ") : "nothing"}. Turn off anything you'd rather keep to yourself, then save.</p> : null}
+    <ShareList share={s} flip={flip} />{first ? <div className="row-btns"><button className="btn go" disabled={busy} onClick={async () => { if (await go("/api/me", { share: s })) setFirst(false); }}>Save what I share</button></div> : null}{note}</div>);
+}
+export function GoalForm({ goals }: { goals: Goals }) {
+  const [g, setG] = useState({ steps: String(goals.steps), min: String(goals.min), meals: String(goals.meals) }), { go, busy, note } = useSend();
+  return (<form onSubmit={(e) => { e.preventDefault(); go("/api/me", { goals: g }); }}><p className="small mute" style={{ marginTop: 8 }}>Meet them all and the day is a full sun. Set one to 0 to leave it out. All three can come from a phone or be typed in.</p>
+    <div className="mgrid">{([["steps", "Steps"], ["min", "Active minutes"], ["meals", "Meals logged"]] as const).map(([k, l]) => <label key={k}>{l}<input type="number" inputMode="numeric" min="0" value={g[k]} onChange={(e) => setG({ ...g, [k]: e.target.value })} /></label>)}</div>
+    <p className="small mute" style={{ marginTop: 10 }}>Active minutes are your workouts and routines, and walks of 20 minutes or more.</p><div className="row-btns"><button className="btn sm" disabled={busy}>Save goals</button></div>{note}</form>);
+}
+export function Erase() {
+  const [pw, setPw] = useState(""), [open, setOpen] = useState(false), { go, busy, note } = useSend();
+  return (<div><p className="small mute" style={{ marginTop: 8 }}>This permanently deletes your account, health data, food log and photos, measurements, notes, recipes you added and your place in challenges. If nobody shares your kitchen, its meal plans and groceries go too. It can't be undone.</p>
+    {open ? <form style={{ marginTop: 12, display: "grid", gap: 10 }} onSubmit={async (e) => { e.preventDefault(); if (await go("/api/me", { erase: { password: pw } }, "")) window.location.href = "/login"; }}><label>Your password<input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+      <div className="row-btns" style={{ marginTop: 0 }}><button className="btn sm" style={{ background: "var(--run)", color: "var(--ink)" }} disabled={busy || !pw}>{busy ? "Deleting" : "Delete everything"}</button><button type="button" className="btn sm" onClick={() => setOpen(false)}>Keep my account</button></div></form>
+      : <div className="row-btns"><button className="btn sm" onClick={() => setOpen(true)}>Delete my account</button></div>}{note}</div>);
 }
 export function Password() {
   const [old, setOld] = useState(""), [pw, setPw] = useState(""), { go, busy, note } = useSend();
@@ -45,7 +61,7 @@ export function People({ people }: { people: Row[] }) {
           <select id={"k" + p.id} className="pick-s" value={p.kitchen === p.id ? "own" : p.kitchen} disabled={busy} onChange={(e) => go("/api/people", { op: "kitchen", id: p.id, kitchen: e.target.value }, "Kitchen changed.")}>
             <option value="own">Own kitchen</option>{kitchens.filter((k) => k.k !== p.id).map((k) => <option key={k.k} value={k.k}>Kitchen: {k.label}</option>)}</select>
           <button className="btn sm" disabled={busy} onClick={async () => show(p.name, await go("/api/people", { op: "link", id: p.id }, ""))}>{p.state === "in" ? "Reset password" : "New link"}</button>
-          <button className="btn sm" disabled={busy} onClick={() => { if (window.confirm(`Remove ${p.name}? They'll be signed out and their phone will stop syncing. Their saved data stays in storage.`)) go("/api/people", { op: "remove", id: p.id }, "Removed."); }}>Remove</button></div> : null}</div></div>)}</div>
+          <button className="btn sm" disabled={busy} onClick={() => { if (window.confirm(`Remove ${p.name}? This permanently deletes their account and everything they saved, including photos and recipes. It can't be undone.`)) go("/api/people", { op: "remove", id: p.id }, "Removed."); }}>Remove</button></div> : null}</div></div>)}</div>
     {link ? <div className="linkbox"><p className="small"><strong>{link.name}'s link.</strong> Send it only to them. It works once and lasts two weeks, and it won't be shown again.</p><code style={{ display: "block", marginTop: 8 }}>{link.url}</code>
       <div className="row-btns"><button className="btn go sm" onClick={share}>{copied ? "Copied" : "Send link"}</button><button className="btn sm" onClick={() => setLink(null)}>Done</button></div></div> : null}
     <form onSubmit={async (e) => { e.preventDefault(); const n = name.trim(), j = await go("/api/people", { op: "add", name: n, kitchen }, ""); if (j) { show(n, j); setName(""); } }} style={{ marginTop: 16, display: "grid", gap: 10 }}>

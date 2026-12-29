@@ -1,4 +1,4 @@
-import { get, put, del, head, BlobPreconditionFailedError } from "@vercel/blob";
+import { get, put, del, head, list, BlobPreconditionFailedError } from "@vercel/blob";
 import { promises as fs } from "fs";
 import { join, dirname } from "path";
 // Local folder instead of Vercel Blob, for development only. Never active in a production build.
@@ -56,5 +56,12 @@ export async function getPhoto(path: string): Promise<BodyInit | null> {
   if (LOCAL) { try { return new Uint8Array(await fs.readFile(join(LOCAL, path))); } catch { return null; } }
   const r = await get(path, { access: "private" });
   return r && r.statusCode === 200 ? r.stream : null;
+}
+// Deletes every file in one person's or one kitchen's folder. The shape of the folder name is checked so it can never match anything wider.
+export async function removeAll(prefix: string) {
+  if (!/^(u|kitchen)\/[a-z0-9]{6,20}\/$/.test(prefix)) throw new Error("bad folder");
+  if (LOCAL) { await fs.rm(join(LOCAL, prefix), { recursive: true, force: true }); return; }
+  for (let i = 0; i < 200; i++) { const { blobs } = await list({ prefix, limit: 500 }); if (!blobs.length) return; await del(blobs.map((b) => b.url)); }
+  throw new Error("Some files are still there.");
 }
 export async function deletePhoto(path: string) { try { if (LOCAL) await fs.unlink(join(LOCAL, path)); else await del(path); } catch {} }
