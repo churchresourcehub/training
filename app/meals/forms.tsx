@@ -1,4 +1,5 @@
 "use client";
+import { APP } from "@/lib/brand";
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Check } from "../icons";
@@ -40,7 +41,7 @@ export function AddRecipe({ empty }: { empty: boolean }) {
     <form style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); if (link.trim() && !busy) read(); }}><label htmlFor="rl">Paste a link</label>
       <div className="askbar" style={{ marginTop: 6 }}><input id="rl" type="text" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" /><button className="btn go" disabled={busy || !link.trim()}>{busy && link.trim() ? "Reading…" : "Get it"}</button></div>
       <p className="small mute" style={{ marginTop: 8 }}>Instagram, TikTok, YouTube, Facebook, Pinterest or any recipe site.</p></form>{err}
-    <div className="shoot" style={{ marginTop: 18, paddingTop: 18, borderTop: "1px solid var(--line)" }}><label htmlFor="rp" className="cam" aria-label="Add a photo of a recipe or a dish">{img ? <img src={img} alt="" /> : <Camera />}</label><p className="small mute">Or paste the recipe itself, add a photo of a cookbook page or a dish, or say what you want. Monday writes the card and estimates the nutrition.</p></div>
+    <div className="shoot" style={{ marginTop: 18, paddingTop: 18, borderTop: "1px solid var(--line)" }}><label htmlFor="rp" className="cam" aria-label="Add a photo of a recipe or a dish">{img ? <img src={img} alt="" /> : <Camera />}</label><p className="small mute">Or paste the recipe itself, add a photo of a cookbook page or a dish, or say what you want. {APP} writes the card and estimates the nutrition.</p></div>
     <label className="sr" htmlFor="rt">Recipe or idea</label><textarea id="rt" rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="High-protein pasta for four, ready in 30 minutes" style={{ marginTop: 14 }} />
     <div className="row-btns"><button className="btn go" disabled={busy || (!text.trim() && !img && !link.trim())} onClick={read}>{busy ? "Writing the card…" : "Make the card"}</button><button className="btn" onClick={() => setHand(true)}>Write it myself</button>{empty ? <button className="btn" disabled={busy} onClick={() => go("/api/recipes", { op: "starters" })}>Add six to start</button> : null}</div>{pe ? <p className="small warn">{pe}</p> : null}</section>);
 }

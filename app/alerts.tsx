@@ -1,4 +1,5 @@
 "use client";
+import { APP } from "@/lib/brand";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 const post = async (b: any) => { const r = await fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "That didn't save. Try again."); return j; };
@@ -24,9 +25,9 @@ export function Device({ keyPub, any }: { keyPub: string; any: boolean }) {
     } catch (e: any) { setMsg(e.message || "That didn't work. Try again."); } finally { setBusy(false); } }
   async function off() { setBusy(true); try { await drop(); setSt("off"); setMsg(""); } catch (e: any) { setMsg(e.message); } setBusy(false); }
   if (!st) return null;
-  return (<div className="linkbox small">{st === "home" ? <p><strong>Alerts need the Home Screen app.</strong> In Safari, tap Share, then Add to Home Screen. Open Monday from that icon and come back here.</p>
-    : st === "none" ? <p>This browser can't show alerts.</p> : st === "blocked" ? <p>Alerts are blocked for Monday on this device. Allow them in its notification settings, then come back.</p>
-    : <><p><strong>{st === "on" ? "Alerts are on for this device." : "Alerts are off on this device."}</strong> {st === "on" && !any ? "Now pick a friend to hear about." : "At most one a day per friend. It goes out when their numbers reach Monday, so a phone that syncs late means a late alert."}</p>
+  return (<div className="linkbox small">{st === "home" ? <p><strong>Alerts need the Home Screen app.</strong> In Safari, tap Share, then Add to Home Screen. Open {APP} from that icon and come back here.</p>
+    : st === "none" ? <p>This browser can't show alerts.</p> : st === "blocked" ? <p>Alerts are blocked for {APP} on this device. Allow them in its notification settings, then come back.</p>
+    : <><p><strong>{st === "on" ? "Alerts are on for this device." : "Alerts are off on this device."}</strong> {st === "on" && !any ? "Now pick a friend to hear about." : `At most one a day per friend. It goes out when their numbers reach ${APP}, so a phone that syncs late means a late alert.`}</p>
       <div className="row-btns"><button className={"btn sm" + (st === "on" ? "" : " go")} disabled={busy} onClick={st === "on" ? off : on}>{st === "on" ? "Turn off here" : "Turn on alerts"}</button></div></>}
     {msg ? <p role="status" style={{ marginTop: 8 }}>{msg}</p> : null}</div>);
 }

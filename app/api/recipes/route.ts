@@ -1,3 +1,4 @@
+import { APP } from "@/lib/brand";
 import { NextResponse } from "next/server";
 import { updateJson } from "@/lib/store";
 import { me, needAi } from "@/lib/people";
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
     let text = String(b.text || "").trim().slice(0, 12000), raw = String(b.link || "").trim().slice(0, 2000);
     if (!raw && /^https?:\/\/\S+$/i.test(text)) { raw = text; text = ""; } // a link dropped in the big box still counts
     if (!text && !b.image && !raw) return bad("Paste a link or a recipe, describe one, or add a photo.");
-    const link = raw ? parseLink(raw) : null; if (raw && !link) return bad("That doesn't look like a link Monday can open. It should start with https://");
+    const link = raw ? parseLink(raw) : null; if (raw && !link) return bad(`That doesn't look like a link ${APP} can open. It should start with https://`);
     let got: Found | null = null;
     if (link) {
       try { got = await readLink(link); } catch (e) { if (!text && !b.image) return bad(`${e instanceof LinkError ? e.message : "That link couldn't be read."} ${FALLBACK}`, 422); }
@@ -60,7 +61,7 @@ export async function POST(req: Request) {
       per: { type: "object", required: ["kcal", "protein", "carbs", "fat", "fiber"], properties: { kcal: num, protein: num, carbs: num, fat: num, fiber: num } }, ...(link ? { amountsGuessed: yes, stepsGuessed: yes } : {}) } } });
     if (!res.data) return bad(res.error || "That didn't work. Try again.", res.status || 502);
     if (link && !res.data.enough) return bad(`${extra.source!.site} opened, but the ingredients aren't written ${got?.how === "caption" ? "in the post" : "on that page"}. If they're in the video or the comments, type them into the box below or add a screenshot, then try again.`, 422);
-    if (link) { const g = [res.data.amountsGuessed ? "amounts" : "", res.data.stepsGuessed ? "steps" : ""].filter(Boolean).join(" and "); if (g) extra.note = `The original didn't give ${res.data.amountsGuessed && !res.data.stepsGuessed ? "all the amounts" : g}, so Monday filled ${g === "amounts" || g === "steps" ? "those" : "both"} in. Check before you cook.`; }
+    if (link) { const g = [res.data.amountsGuessed ? "amounts" : "", res.data.stepsGuessed ? "steps" : ""].filter(Boolean).join(" and "); if (g) extra.note = `The original didn't give ${res.data.amountsGuessed && !res.data.stepsGuessed ? "all the amounts" : g}, so ${APP} filled ${g === "amounts" || g === "steps" ? "those" : "both"} in. Check before you cook.`; }
     r = shape(res.data); if (!r || !r.ingredients.length || !r.steps.length) return bad("The recipe came back incomplete. Try it once more.", 502);
   } else { r = shape(b); if (!r) return bad("Give it a name."); if (!r.ingredients.length) return bad("Add at least one ingredient."); }
   const id = b.op === "edit" ? String(b.id) : crypto.randomUUID();

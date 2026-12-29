@@ -1,3 +1,4 @@
+import { APP } from "@/lib/brand";
 import { headers } from "next/headers";
 import { configStatus, storageCheck, lastSync, lastRejected, lastKnock, lastByKind } from "@/lib/data";
 import { OWNER, OPEN } from "@/lib/auth";
@@ -13,7 +14,7 @@ function Steps({ items }: { items: (string | [string, string])[] }) {
 export default async function Setup() {
   const c = configStatus();
   // Before PASSWORD is set nobody can sign in, and this page is the one that says so. It shows no personal data in that state.
-  if (!c.password && !OPEN) return (<main className="shell"><div className="dayhead"><div><h1>Setup</h1><div className="when">Monday needs a password before it can open.</div></div></div><section className="panel"><p>Add PASSWORD in Vercel under Settings, Environment Variables, then redeploy.</p></section></main>);
+  if (!c.password && !OPEN) return (<main className="shell"><div className="dayhead"><div><h1>Setup</h1><div className="when">{APP} needs a password before it can open.</div></div></div><section className="panel"><p>Add PASSWORD in Vercel under Settings, Environment Variables, then redeploy.</p></section></main>);
   const p = await me(), boss = p.id === OWNER;
   const h = await headers();
   const url = `https://${h.get("host") || "YOUR-SITE"}/api/ingest`;
@@ -40,7 +41,7 @@ export default async function Setup() {
             <S ok={!!knock}>{knock ? `Your phone last reached the hub ${when(knock.at)}` : "Your phone hasn't reached the hub yet. If you've run the automation, the URL in it is the first thing to check."}</S>
           </div>
           {boss ? <p className="small mute" style={{ marginTop: 10 }}>Anything red about a password, key or storage is fixed in Vercel under Settings, Environment Variables, followed by a redeploy.</p> : null}</section>
-        {boss ? null : <section className="panel"><h2 className="head">Your sync key</h2><p className="small mute" style={{ marginTop: 8 }}>This tells Monday that what your phone sends belongs to you. You'll paste it into Health Auto Export.</p><SyncKey has={!!p.sync} /></section>}
+        {boss ? null : <section className="panel"><h2 className="head">Your sync key</h2><p className="small mute" style={{ marginTop: 8 }}>This tells {APP} that what your phone sends belongs to you. You'll paste it into Health Auto Export.</p><SyncKey has={!!p.sync} /></section>}
         <section className="panel"><h2 className="head">No watch, no app?</h2><p className="small mute" style={{ marginTop: 8 }}>You can type in steps, workouts, weight and sleep. They count in Challenges the same as synced ones.</p><div className="row-btns"><a className="btn sm" href="/enter">Add by hand</a></div></section>
         <section className="panel"><h2 className="head">Load your history</h2>
           <p className="small mute" style={{ marginTop: 8 }}>The hourly sync only carries recent days. To bring in everything Apple Health has, export once and pick the file here. It can be run again any time, and nothing gets counted twice.</p>

@@ -1,4 +1,5 @@
 "use client";
+import { APP } from "@/lib/brand";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CATS, type Goals, type Share } from "@/lib/share";
@@ -52,10 +53,10 @@ export function People({ people }: { people: Row[] }) {
   // A kitchen is named after everyone in it
   const kitchens = [...new Set(people.map((p) => p.kitchen))].map((k) => ({ k, label: people.filter((p) => p.kitchen === k).map((p) => p.name).join(" and ") }));
   const show = (n: string, j: any) => { if (j?.link) { setLink({ name: n, url: j.link }); setCopied(false); } };
-  async function share() { if (!link) return; try { if (navigator.share) await navigator.share({ title: "Join me on Monday", url: link.url }); else { await navigator.clipboard.writeText(link.url); setCopied(true); } } catch {} }
+  async function share() { if (!link) return; try { if (navigator.share) await navigator.share({ title: `Join me on ${APP}`, url: link.url }); else { await navigator.clipboard.writeText(link.url); setCopied(true); } } catch {} }
   return (<section className="panel"><h2 className="head">People</h2>
     <div style={{ marginTop: 6 }}>{people.map((p) => <div key={p.id} className="person"><span className="face" style={{ background: p.color }}>{p.name.slice(0, 1).toUpperCase()}</span>
-      <div><strong>{p.name}</strong><div className="small mute">{p.state === "owner" ? "Runs Monday" : p.state === "in" ? "Joined" : "Invited, hasn't joined yet"}</div>
+      <div><strong>{p.name}</strong><div className="small mute">{p.state === "owner" ? `Runs ${APP}` : p.state === "in" ? "Joined" : "Invited, hasn't joined yet"}</div>
         {p.state !== "owner" ? <div className="row-btns" style={{ marginTop: 8 }}>
           <label className="sr" htmlFor={"k" + p.id}>Kitchen for {p.name}</label>
           <select id={"k" + p.id} className="pick-s" value={p.kitchen === p.id ? "own" : p.kitchen} disabled={busy} onChange={(e) => go("/api/people", { op: "kitchen", id: p.id, kitchen: e.target.value }, "Kitchen changed.")}>

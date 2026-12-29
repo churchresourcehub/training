@@ -1,4 +1,4 @@
-// Sign-in cookies. The person who runs Monday signs in with PASSWORD from Vercel. Everyone else has a signed cookie naming their account.
+// Sign-in cookies. The person who runs the app signs in with PASSWORD from Vercel. Everyone else has a signed cookie naming their account.
 // This file is used by the proxy too, so it only checks signatures. Whether an account still exists is checked in people.ts.
 export const OWNER = "owner";
 const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");

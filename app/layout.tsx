@@ -1,9 +1,10 @@
+import { APP } from "@/lib/brand";
 import "./globals.css";
 import Nav from "./nav";
 import { cookies } from "next/headers";
 import { readCookie, OPEN } from "@/lib/auth";
 import { loadPeople, shade } from "@/lib/people";
-export const metadata = { title: "Monday", appleWebApp: { capable: true, title: "Monday", statusBarStyle: "default" as const } };
+export const metadata = { title: APP, appleWebApp: { capable: true, title: APP, statusBarStyle: "default" as const } };
 export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" as const, themeColor: [{ media: "(prefers-color-scheme: light)", color: "#eceff8" }, { media: "(prefers-color-scheme: dark)", color: "#12152a" }] };
 export default async function Root({ children }: { children: React.ReactNode }) {
   // Only decorates the top bar. Pages do their own sign-in check before they read anything.

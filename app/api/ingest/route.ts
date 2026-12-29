@@ -1,3 +1,4 @@
+import { APP } from "@/lib/brand";
 import { NextResponse, after } from "next/server";
 import { checkSun } from "@/lib/push";
 import { writeJson } from "@/lib/store";
@@ -17,7 +18,7 @@ async function note(who: string, file: string, data: object) {
 
 // Opening this address in a browser confirms the URL is right.
 export async function GET() {
-  return new Response("The Monday sync address is working. Health Auto Export sends data here.", { headers: { "content-type": "text/plain" } });
+  return new Response(`The ${APP} sync address is working. Health Auto Export sends data here.`, { headers: { "content-type": "text/plain" } });
 }
 
 export async function POST(req: Request) {

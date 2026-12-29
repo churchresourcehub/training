@@ -1,3 +1,4 @@
+import { APP } from "@/lib/brand";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "crypto";
@@ -6,7 +7,7 @@ import { OWNER, OPEN, readCookie } from "./auth";
 import { DEMO } from "./demo";
 import type { Share, Goals } from "./share";
 
-// Who uses Monday. Names live here, in private storage, and never in the code.
+// Who uses the app. Names live here, in private storage, and never in the code.
 export type Person = { id: string; name: string; color: string; kitchen: string; share: Partial<Share>; ver: number;
   sharedAt?: string; // when they last saved the sharing switches
   goals?: Partial<Goals>; alerts?: string[]; // whose full suns they want to hear about
@@ -40,7 +41,7 @@ function people() {
 }
 
 // Nothing is sent to Claude for someone who hasn't said yes to it. Every route that uses Claude asks here first.
-export const needAi = (p: Person) => (p.ai ? null : Response.json({ error: "Monday needs your OK before it sends anything to Claude. You can give it on the You page.", needAi: true }, { status: 403 }));
+export const needAi = (p: Person) => (p.ai ? null : Response.json({ error: `${APP} needs your OK before it sends anything to Claude. You can give it on the You page.`, needAi: true }, { status: 403 }));
 
 // The signed-in person's id, or a trip to the login page. Everything personal goes through this.
 export async function myId(): Promise<string> {

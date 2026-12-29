@@ -1,4 +1,5 @@
 "use client";
+import { APP } from "@/lib/brand";
 import { usePathname } from "next/navigation";
 import { Camera } from "./icons";
 const P = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -12,7 +13,7 @@ const TABS: { href: string; label: string; icon: React.ReactNode; subs: Sub[] }[
   { href: "/challenges", label: "Challenges", icon: <svg viewBox="0 0 24 24" {...P}><path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4.5c0 3 1.2 5 3.8 5M16 6h3.5c0 3-1.2 5-3.8 5M12 14v4M8.5 20.5h7" /></svg>, subs: [] },
 ];
 export function Mark() { return <svg className="mark-m" viewBox="4 4 24 21" aria-hidden="true"><path d="M8 20a8 8 0 0116 0z" fill="var(--sun)" /><path d="M5 23.5h22" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /><path d="M16 5.5v3M7.2 9.2l2 2.1M24.8 9.2l-2 2.1" stroke="var(--sun)" strokeWidth="2.4" strokeLinecap="round" /></svg>; }
-export function Brand() { return <a href="/" className="brand"><Mark />Monday</a>; }
+export function Brand() { return <a href="/" className="brand"><Mark />{APP}</a>; }
 const under = (path: string, h: string) => path === h || path.startsWith(h + "/");
 
 export default function Nav({ name, color }: { name: string; color: string }) {

@@ -1,3 +1,4 @@
+import { APP } from "@/lib/brand";
 // Reads the recipe behind a link: a recipe site, or the caption of a public social post. Server only.
 // People supply these addresses, so every hop is checked: web ports only, public addresses only, and the address that
 // was checked is the one that gets connected to. It says who it is and never signs in or gets around a block.
@@ -7,7 +8,7 @@ import dns from "node:dns";
 import net from "node:net";
 import zlib from "node:zlib";
 
-const UA = "Mozilla/5.0 (compatible; MondayRecipes/1.0)";
+const UA = "Mozilla/5.0 (compatible; RecipeReader/1.0)";
 const MAX = 4_000_000, HOPS = 5;
 const closed = new net.BlockList();
 for (const [a, n] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3]] as [string, number][]) closed.addSubnet(a, n, "ipv4");
@@ -98,7 +99,7 @@ const about = (s: string) => new Set((s.toLowerCase().match(/[a-z]{4,}/g) || [])
 export type Found = { url: string; site: string; how: "data" | "caption" | "page"; text: string };
 export async function readLink(start: URL): Promise<Found> {
   const signal = AbortSignal.timeout(18_000), site0 = siteOf(start);
-  const blocked = `${site0} wouldn't show that page to Monday.`;
+  const blocked = `${site0} wouldn't show that page to ${APP}.`;
   let p: Awaited<ReturnType<typeof getPage>>;
   try { p = await getPage(start, signal); }
   catch (e: any) { if (e instanceof LinkError) throw e; throw new LinkError(e?.code === "EPRIVATE" ? "That link can't be opened from here." : e?.code === "ENOTFOUND" ? "That address doesn't exist. Check the link." : signal.aborted ? `${site0} took too long to answer.` : blocked); }
@@ -113,7 +114,7 @@ export async function readLink(start: URL): Promise<Found> {
   if (soc) {
     const text = (await caption(site, p.url, p.body, signal)).slice(0, 12000);
     if (amounts(text) < 2) for (const m of [...text.matchAll(/https?:\/\/[^\s<>"')]+/g)].slice(0, 3)) { const hit = await follow(m[0], text.replace(/https?:\S+/g, " ").slice(0, 300)); if (hit) return hit; }
-    if (text.trim().length < 20) throw new LinkError(`${site} wouldn't show that post's caption to Monday. It may be private, or need a sign-in.`);
+    if (text.trim().length < 20) throw new LinkError(`${site} wouldn't show that post's caption to ${APP}. It may be private, or need a sign-in.`);
     return { url: tidy(p.url), site, how: "caption", text };
   }
   const main = /<article\b[\s\S]*<\/article>/i.exec(p.body)?.[0] || /<main\b[\s\S]*<\/main>/i.exec(p.body)?.[0] || p.body;

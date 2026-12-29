@@ -1,3 +1,4 @@
+import { APP } from "@/lib/brand";
 import { me, loadPeople, nameOf, shade } from "@/lib/people";
 import { OWNER } from "@/lib/auth";
 import { cookies } from "next/headers";
@@ -16,7 +17,7 @@ export default async function You({ searchParams }: { searchParams: Promise<{ we
       <div>
         {boss ? <People people={all.map((x) => ({ id: x.id, name: nameOf(x), color: shade(x.color), kitchen: x.kitchen, state: x.id === OWNER ? "owner" : x.pass ? "in" : "invited" }))} /> : null}
         <section className="panel"><h2 className="head" id="sharing">What friends can see</h2>
-          <p className="small mute" style={{ marginTop: 8 }}>Friends are everyone who has joined this Monday. Turning a switch off hides past days too. They never see workout locations, your calorie and protein targets, or what Claude wrote about a day.</p>
+          <p className="small mute" style={{ marginTop: 8 }}>Friends are everyone who has joined this group. Turning a switch off hides past days too. They never see workout locations, your calorie and protein targets, or what Claude wrote about a day.</p>
           <Sharing share={p.sharedAt ? shareOf(p) : EVERYTHING} now={shareOf(p)} fresh={!p.sharedAt} /></section>
         <section className="panel"><h2 className="head" id="goals">Your daily goals</h2><GoalForm goals={goalsOf(p)} /></section>
         <AiAsk on={!!p.ai} />
@@ -25,9 +26,9 @@ export default async function You({ searchParams }: { searchParams: Promise<{ we
         <section className="panel"><h2 className="head">Look</h2><Look now={(await cookies()).get("look")?.value || "auto"} /></section>
         <section className="panel"><h2 className="head">Your name</h2><Name name={p.name} /></section>
         <section className="panel"><h2 className="head">Password</h2>{boss ? <p className="small mute" style={{ marginTop: 8 }}>Yours is the PASSWORD setting in Vercel. Changing it, or the sync token, signs everyone out. They sign back in with the same passwords.</p> : <Password />}</section>
-        <section className="panel"><h2 className="head">On your phone</h2><p className="small mute" style={{ marginTop: 8 }}>In Safari, tap Share, then Add to Home Screen. Monday opens full screen like any other app.</p>
+        <section className="panel"><h2 className="head">On your phone</h2><p className="small mute" style={{ marginTop: 8 }}>In Safari, tap Share, then Add to Home Screen. {APP} opens full screen like any other app.</p>
           <SignOut /></section>
-        <section className="panel"><h2 className="head">Delete account</h2>{boss ? <p className="small mute" style={{ marginTop: 8 }}>This account runs Monday, so it can't be deleted from inside the app. Everyone else can delete theirs here.</p> : <Erase />}</section>
+        <section className="panel"><h2 className="head">Delete account</h2>{boss ? <p className="small mute" style={{ marginTop: 8 }}>This account runs {APP}, so it can't be deleted from inside the app. Everyone else can delete theirs here.</p> : <Erase />}</section>
       </div>
     </div>
   </main>);

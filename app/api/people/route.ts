@@ -1,11 +1,12 @@
+import { APP } from "@/lib/brand";
 import { NextResponse } from "next/server";
 import { OWNER } from "@/lib/auth";
 import { erase } from "@/lib/erase";
 import { myId, loadPeople, changePeople, changePerson, addPerson, cleanName, sameName, newId, newInvite } from "@/lib/people";
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
-// Adding and removing people. Only the person who runs Monday can do this.
+// Adding and removing people. Only the person who runs the app can do this.
 export async function POST(req: Request) {
-  if ((await myId()) !== OWNER) return bad("Only the person who runs Monday can do that.", 403);
+  if ((await myId()) !== OWNER) return bad(`Only the person who runs ${APP} can do that.`, 403);
   const b = await req.json().catch(() => ({})), all = await loadPeople(), kitchens = new Set(all.map((p) => p.kitchen));
   if (b.op === "add") {
     const name = cleanName(b.name); if (!name) return bad("Type a name.");

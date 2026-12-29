@@ -1,5 +1,5 @@
 import type { Goal, Sun } from "@/lib/sun";
-// Monday's picture of a day: a sun that climbs above the hills as goals are met. The scene shows height only. The numbers are in the straight bars below it.
+// the app's picture of a day: a sun that climbs above the hills as goals are met. The scene shows height only. The numbers are in the straight bars below it.
 const SKY = [["#232a5c", "#5b4b8a"], ["#3f4a96", "#e08a7b"], ["#5f7fd0", "#ffc27a"], ["#4f9be0", "#ffe2a0"]];
 let n = 0;
 export function Scene({ frac, full, small, label }: { frac: number; full: boolean; small?: boolean; label: string }) {

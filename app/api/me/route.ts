@@ -1,3 +1,4 @@
+import { APP } from "@/lib/brand";
 import { NextResponse, after } from "next/server";
 import { readShare, readGoals } from "@/lib/share";
 import { checkSun, okEndpoint, okKeys, pushTo, type Sub } from "@/lib/push";
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
     }
   }
   if (b.erase) {
-    if (p.id === OWNER) return bad("The account that runs Monday can't be deleted from here, because everyone else's depends on it.");
+    if (p.id === OWNER) return bad(`The account that runs ${APP} can't be deleted from here, because everyone else's depends on it.`);
     if (!checkPass(String(b.erase.password || ""), p.pass)) return bad("That password didn't match.");
     await erase(p.id); const res = NextResponse.json({ ok: true, gone: true }); res.cookies.delete("hub"); return res;
   }
