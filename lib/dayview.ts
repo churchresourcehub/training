@@ -1,4 +1,4 @@
-import { loadDays, loadHealth } from "./data";
+import { loadDays, loadHealth, loadSettings } from "./data";
 import { addDays, lastNDays, today } from "./dates";
 import { SESSIONS, report, sportOf, type Report } from "./plan";
 import type { DayDoc } from "./types";
@@ -32,7 +32,7 @@ export type Stat = { key: string; label: string; unit: string; digits: number; v
 // One day with enough of the days before it to say what is normal for you.
 export async function dayView(date: string) {
   const t = today();
-  const [[bundle], prior] = await Promise.all([loadDays([date]), loadHealth(lastNDays(90, addDays(date, -1)))]);
+  const [[bundle], prior, settings] = await Promise.all([loadDays([date]), loadHealth(lastNDays(90, addDays(date, -1))), loadSettings()]);
   const before = prior.filter((d): d is DayDoc => !!d);
   const stats: Stat[] = [];
   for (const m of METRICS) {
@@ -51,7 +51,7 @@ export async function dayView(date: string) {
     return { key: k, label: pretty(k.replace("garmin_", "")), unit: unitOf(m.unit), digits: Number.isInteger(m.value) || Math.abs(m.value) >= 100 ? 0 : Math.abs(m.value) < 1 ? 2 : 1, value: m.value, avg30: v.length >= 5 ? v.reduce((a, b) => a + b, 0) / v.length : undefined };
   });
   const workouts = bundle.day?.workouts || [];
-  const reports: Report[] = SESSIONS.filter((s) => s.date === date).map((s) => report(s, workouts, bundle.log, t));
+  const reports: Report[] = !settings.followPlan ? [] : SESSIONS.filter((s) => s.date === date).map((s) => report(s, workouts, bundle.log, t));
   const mins = (d: DayDoc) => d.workouts.filter((w) => sportOf(w) !== "Walk").reduce((a, w) => a + w.durationMin, 0);
   const load = { week: before.slice(-7).reduce((a, d) => a + mins(d), 0), month: before.slice(-28).reduce((a, d) => a + mins(d), 0) };
   const lastWorkout = [...before].reverse().find((d) => mins(d) > 0)?.date || null;

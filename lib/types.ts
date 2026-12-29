@@ -16,8 +16,11 @@ export type Extra = { id: string; kind: string; name: string; min: number };
 export type DayLog = { date: string; feel?: number; note?: string; extras: Extra[]; manual: string[] };
 // The written explanation of one day, kept so it isn't paid for twice.
 export type DayRead = { date: string; at: string; headline: string; body: string[]; next?: string };
-export type Settings = { kcalTarget: number; proteinTarget: number; weightGoal?: number };
-export const DEFAULT_SETTINGS: Settings = { kcalTarget: 2200, proteinTarget: 180 };
+// followPlan: whether the triathlon plan is this person's own, so its sessions and races show up on their Today page.
+export type Settings = { kcalTarget: number; proteinTarget: number; weightGoal?: number; followPlan: boolean; unset?: boolean };
+export const DEFAULT_SETTINGS: Settings = { kcalTarget: 2200, proteinTarget: 180, followPlan: true };
+// Someone new starts from a neutral place, and "unset" keeps asking until they pick their own targets.
+export const NEW_SETTINGS: Settings = { kcalTarget: 2000, proteinTarget: 100, followPlan: false, unset: true };
 export const ZERO: Totals = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
 export const FEEL = ["", "Rough", "Hard", "Okay", "Good", "Great"];
 export function sumTotals(es: FoodEntry[]): Totals {
@@ -28,3 +31,5 @@ export function sumTotals(es: FoodEntry[]): Totals {
 export const SITES: [string, string][] = [["waist", "Waist"], ["hips", "Hips"], ["chest", "Chest"], ["bicep", "Bicep"], ["thigh", "Thigh"], ["neck", "Neck"]];
 export type Measure = { date: string; v: Record<string, number> };
 export type MeasureDoc = { entries: Measure[] };
+// Routines and hand-marked sessions per day, kept in one file for Challenges.
+export type MovesDoc = { days: Record<string, { n: number; min: number }> };

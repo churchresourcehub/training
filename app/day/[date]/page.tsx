@@ -7,6 +7,7 @@ import { sumTotals } from "@/lib/types";
 import { SportIcon, Check, Bowl } from "../../icons";
 import { Feel } from "../../today-client";
 import Read from "./read";
+import { RemoveWorkout } from "../../enter/form";
 export const dynamic = "force-dynamic";
 
 const clock = (s: string) => { const h = +s.slice(11, 13), m = s.slice(14, 16); return Number.isFinite(h) && m ? `${((h + 11) % 12) + 1}:${m} ${h < 12 ? "AM" : "PM"}` : ""; };
@@ -48,7 +49,7 @@ export default async function Day({ params }: { params: Promise<{ date: string }
   return (<main className="shell">
     <div className="dayhead">
       <div><h1>{weekdayLong(date)}</h1><div className="when">{pretty(date)}, {date.slice(0, 4)}{date === t ? ", today so far" : ""}</div></div>
-      <div className="daynav"><a className="btn sm" href={`/day/${addDays(date, -1)}`} aria-label="Previous day">‹ Earlier</a>{date < t ? <a className="btn sm" href={`/day/${addDays(date, 1)}`} aria-label="Next day">Later ›</a> : null}<a className="btn sm" href="/history">History</a></div>
+      <div className="daynav"><a className="btn sm" href={`/day/${addDays(date, -1)}`} aria-label="Previous day">‹ Earlier</a>{date < t ? <a className="btn sm" href={`/day/${addDays(date, 1)}`} aria-label="Next day">Later ›</a> : null}<a className="btn sm" href={`/enter?d=${date}`}>Add by hand</a></div>
     </div>
     <div className="cols">
       <div>
@@ -65,7 +66,8 @@ export default async function Day({ params }: { params: Promise<{ date: string }
               <div className="block" style={{ background: color(sp) }}><SportIcon sport={sp} /><div><div className="bib">{w.durationMin}</div><small>min</small></div></div>
               <div className="what"><h3>{w.name}</h3>
                 <p style={{ color: "var(--foam)" }}>{[w.distance ? `${f(w.distance, w.distanceUnit === "yd" ? 0 : 2)} ${w.distanceUnit}` : null, pace(w.durationMin, w.distance || 0, sp), w.kcal ? `${f(w.kcal)} kcal` : null].filter(Boolean).join(", ") || "No distance recorded"}</p>
-                <p>{[w.avgHr ? `Heart rate averaged ${w.avgHr}` : null, w.maxHr ? `peaked at ${w.maxHr}` : null, w.elevFt ? `${f(w.elevFt)} ft of climbing` : null, w.load ? `training load ${w.load}` : null, w.te ? `aerobic effect ${f(w.te, 1)} of 5` : null, w.place ? `in ${w.place}` : null, w.steps ? `${f(w.steps)} steps` : null, `started ${clock(w.start)}`].filter(Boolean).join(", ")}</p>
+                <p>{[w.avgHr ? `Heart rate averaged ${w.avgHr}` : null, w.maxHr ? `peaked at ${w.maxHr}` : null, w.elevFt ? `${f(w.elevFt)} ft of climbing` : null, w.load ? `training load ${w.load}` : null, w.te ? `aerobic effect ${f(w.te, 1)} of 5` : null, w.place ? `in ${w.place}` : null, w.steps ? `${f(w.steps)} steps` : null, w.src === "hand" ? "entered by hand" : `started ${clock(w.start)}`].filter(Boolean).join(", ")}</p>
+                {w.src === "hand" ? <RemoveWorkout date={date} id={w.id} /> : null}
                 {w.splits?.length ? <details className="splits" open={sp === "Run"}><summary>Mile splits</summary>
                   <div className="sp-grid">{w.splits.map(([sec, mi, hr], k) => { const full = mi >= 0.97; const per = sec / mi; return <div key={k} className="sp"><span className="mute">{full ? `Mile ${k + 1}` : `Last ${f(mi, 2)} mi`}</span>
                     <b>{sp === "Bike" ? `${f(mi / (sec / 3600), 1)} mph` : `${Math.floor((full ? sec : per) / 60)}:${String(Math.round((full ? sec : per) % 60)).padStart(2, "0")}`}</b><span className="mute">{!full && sp !== "Bike" ? "pace" : ""}{hr ? ` ${hr} bpm` : ""}</span></div>; })}</div></details> : null}</div></div>); })}

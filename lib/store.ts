@@ -47,11 +47,13 @@ export async function updateJson<T>(path: string, fallback: T, fn: (cur: T) => T
   return next;
 }
 
-export async function putPhoto(id: string, bytes: Buffer) {
-  await put(`photos/${id}.jpg`, bytes, { access: "private", contentType: "image/jpeg", addRandomSuffix: false, allowOverwrite: true });
+export async function putPhoto(path: string, bytes: Buffer) {
+  if (LOCAL) { await fs.mkdir(dirname(join(LOCAL, path)), { recursive: true }); await fs.writeFile(join(LOCAL, path), bytes); return; }
+  await put(path, bytes, { access: "private", contentType: "image/jpeg", addRandomSuffix: false, allowOverwrite: true });
 }
-export async function getPhoto(id: string) {
-  const r = await get(`photos/${id}.jpg`, { access: "private" });
+export async function getPhoto(path: string): Promise<BodyInit | null> {
+  if (LOCAL) { try { return new Uint8Array(await fs.readFile(join(LOCAL, path))); } catch { return null; } }
+  const r = await get(path, { access: "private" });
   return r && r.statusCode === 200 ? r.stream : null;
 }
-export async function deletePhoto(id: string) { try { await del(`photos/${id}.jpg`); } catch {} }
+export async function deletePhoto(path: string) { try { if (LOCAL) await fs.unlink(join(LOCAL, path)); else await del(path); } catch {} }

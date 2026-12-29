@@ -13,6 +13,9 @@ const at = (s: string) => Date.parse(String(s || "").replace(" ", "T").replace(/
 const group = (w: Wk & { kind?: string }) => w.kind || sportOfName(w.name);
 export function tidyWorkouts<T extends Wk>(ws: T[]): T[] {
   if (ws.length < 2) return ws;
+  // Workouts typed in by hand carry a placeholder time, so the time-based checks below would misread them. They are kept as entered.
+  const hand = ws.filter((w) => (w as any).src === "hand");
+  if (hand.length) return [...tidyWorkouts(ws.filter((w) => (w as any).src !== "hand")), ...hand];
   const rich = (w: T) => (w.load ? 6 : 0) + (/^other$/i.test(w.name) ? 0 : 4) + (w.splits ? 2 : 0) + (w.distance ? 1 : 0) + (w.avgHr ? 1 : 0) + (w.kcal ? 1 : 0);
   const span = (w: Wk) => [at(w.start), at(w.start) + w.durationMin * 60000];
   const kept: T[] = [];

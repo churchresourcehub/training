@@ -5,9 +5,11 @@ import { today, weekdayLong } from "@/lib/dates";
 import { sportOf } from "@/lib/plan";
 import { sumTotals, FEEL, type DayRead } from "@/lib/types";
 import { claudeJson } from "@/lib/claude";
+import { mine } from "@/lib/people";
+import { loadSettings } from "@/lib/data";
 export const maxDuration = 60;
 
-const SYSTEM = `You read one day from a personal health and training log and explain to its owner what the numbers mean. The owner is an adult recreational triathlete who is rebuilding fitness after a long layoff, training toward a sprint triathlon and then an Olympic-distance race.
+const system = (plan: boolean) => `You read one day from a personal health and training log and explain to its owner what the numbers mean. ${plan ? "The owner is an adult recreational triathlete who is rebuilding fitness after a long layoff, training toward a sprint triathlon and then an Olympic-distance race." : "The owner is an adult working on their general health. Assume nothing about their goals, experience or fitness beyond the data."}
 How to read the day:
 - Compare the day with the owner's own recent baseline, which is given. Say what is ordinary and what stands out, and by how much.
 - Connect things that plausibly go together (short sleep and a higher resting heart rate, a hard session and next-day numbers, food and training). Say "may" when it is a guess.
@@ -43,7 +45,7 @@ export async function POST(req: Request) {
   if (v.bundle.log?.feel || v.bundle.log?.note) L.push("", `Owner's own note: felt ${v.bundle.log.feel ? FEEL[v.bundle.log.feel].toLowerCase() : "unrated"}${v.bundle.log.note ? `. "${v.bundle.log.note}"` : ""}`);
   if ((v.bundle.log?.extras || []).length) L.push(`Optional routines done: ${v.bundle.log!.extras.map((x) => `${x.name} (${x.kind}, ${x.min} min)`).join(", ")}`);
 
-  const res = await claudeJson({ system: SYSTEM, content: L.join("\n"), maxTokens: 2000, schema: { type: "object", required: ["headline", "body", "next"], properties: {
+  const res = await claudeJson({ system: system((await loadSettings()).followPlan), content: L.join("\n"), maxTokens: 2000, schema: { type: "object", required: ["headline", "body", "next"], properties: {
     headline: { type: "string", description: "One sentence, under 90 characters, the main thing about this day." }, body: { type: "array", items: { type: "string" }, description: "2 to 4 short paragraphs." },
     next: { type: "string", description: "One sentence on what to do with this, or an empty string." } } } });
   if (!res.data) return NextResponse.json({ error: res.error }, { status: res.status || 502 });
@@ -51,6 +53,6 @@ export async function POST(req: Request) {
   const clean = (s: any) => String(s || "").replace(/\s*\u2014\s*/g, ", ").trim();
   const read: DayRead = { date, at: new Date().toISOString(), headline: clean(p.headline), body: (Array.isArray(p.body) ? p.body : [p.body]).map(clean).filter(Boolean), next: clean(p.next) || undefined };
   if (!read.headline && !read.body.length) return NextResponse.json({ error: "The answer came back empty. Try again." }, { status: 502 });
-  await writeJson(`ai/${date}.json`, read);
+  await writeJson((await mine())(`ai/${date}.json`), read);
   return NextResponse.json(read);
 }

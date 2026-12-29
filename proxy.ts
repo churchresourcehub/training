@@ -1,14 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { tokenFor } from "./lib/auth";
-const DEMO = process.env.NODE_ENV !== "production" && (process.env.HUB_DEMO === "1" || !!process.env.HUB_LOCAL_DIR);
+import { OPEN, readCookie } from "./lib/auth";
+const PUBLIC = [/^\/login$/, /^\/api\/login$/, /^\/join\//, /^\/api\/join$/, /^\/api\/ingest$/, /^\/_next\//, /^\/favicon\.ico$/, /^\/icon/, /^\/apple-icon/, /^\/manifest\.webmanifest$/];
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (DEMO) return NextResponse.next();
-  if (pathname.startsWith("/login") || pathname.startsWith("/api/login") || pathname.startsWith("/api/ingest") || pathname.startsWith("/_next") || pathname === "/favicon.ico" || pathname.startsWith("/icon")) return NextResponse.next();
-  const pw = process.env.PASSWORD;
-  if (!pw) return pathname === "/setup" ? NextResponse.next() : NextResponse.redirect(new URL("/setup", req.url));
-  const ok = req.cookies.get("hub")?.value === (await tokenFor(pw));
-  if (ok) return NextResponse.next();
+  if (OPEN || PUBLIC.some((r) => r.test(pathname))) return NextResponse.next();
+  if (!process.env.PASSWORD) return pathname === "/setup" ? NextResponse.next() : NextResponse.redirect(new URL("/setup", req.url));
+  if (await readCookie(req.cookies.get("hub")?.value)) return NextResponse.next();
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   return NextResponse.redirect(new URL("/login", req.url));
 }

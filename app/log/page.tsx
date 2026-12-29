@@ -18,7 +18,7 @@ export default async function Log({ searchParams }: { searchParams: Promise<{ d?
       <div><h1>{d === t ? "Food today" : weekdayLong(d)}</h1><div className="when">{pretty(d)} · <a className="link" href={`/log?d=${addDays(d, -1)}`}>Day before</a>{d < t ? <> · <a className="link" href={`/log?d=${addDays(d, 1)}`}>Day after</a></> : null}</div></div>
       <a className="btn sm" href="/settings">Targets</a>
     </div>
-    <div className="cols flip">
+    <div className="cols flip capfirst">
       <div>
         <section className="hero" style={{ display: "block" }}>
           <div className="bib hero-num" style={{ fontSize: "clamp(72px,18vw,112px)" }}>{r0(tot.kcal)}</div>

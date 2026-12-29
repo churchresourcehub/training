@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { updateJson, readJson, putPhoto, deletePhoto } from "@/lib/store";
+import { mine } from "@/lib/people";
 import { today, nowTime } from "@/lib/dates";
 import { claudeJson } from "@/lib/claude";
 import type { FoodDoc, FoodEntry, FoodItem, Totals } from "@/lib/types";
@@ -31,11 +32,12 @@ function totals(items: any[]): Totals {
 
 export async function POST(req: Request) {
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "ANTHROPIC_API_KEY is not set in Vercel yet. See Setup." }, { status: 500 });
+  const at = await mine();
   const { image, note, date } = await req.json();
   if (!image && !note) return NextResponse.json({ error: "Add a photo or a description." }, { status: 400 });
   const content: any[] = [];
   if (image) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: String(image).replace(/^data:image\/\w+;base64,/, "") } });
-  const foods = (await readJson<FoodsDoc>("foods.json")).data || { items: {} };
+  const foods = (await readJson<FoodsDoc>(at("foods.json"))).data || { items: {} };
   content.push({ type: "text", text: PROMPT + knownBlock(foods) + (note ? `\n\nThe person's note: ${note}` : "\n\nNo note given.") });
   const num = { type: "number" };
   const res = await claudeJson({ content, maxTokens: 2000, schema: { type: "object", required: ["title", "items", "confidence", "caveat"], properties: {
@@ -53,7 +55,7 @@ export async function POST(req: Request) {
   });
   // Remember new foods; for ones already known, only note that they came up again. Values are never overwritten by a later guess.
   const stamp = new Date().toISOString();
-  await updateJson<FoodsDoc>("foods.json", { items: {} }, (cur) => {
+  await updateJson<FoodsDoc>(at("foods.json"), { items: {} }, (cur) => {
     for (const it of items) {
       const key = keyOf(it.name); if (!key) continue;
       const was = cur.items[key];
@@ -63,29 +65,33 @@ export async function POST(req: Request) {
     return cur;
   });
   const id = crypto.randomUUID();
-  if (image) await putPhoto(id, Buffer.from(String(image).replace(/^data:image\/\w+;base64,/, ""), "base64"));
+  if (image) await putPhoto(at(`photos/${id}.jpg`), Buffer.from(String(image).replace(/^data:image\/\w+;base64,/, ""), "base64"));
   const d = /^\d{4}-\d{2}-\d{2}$/.test(date || "") ? date : today();
   const entry: FoodEntry = { id, time: nowTime(), title: String(parsed.title || note || "Meal"), note: note || undefined, items, totals: totals(items), confidence: parsed.confidence, caveat: parsed.caveat, photo: !!image, scale: 1 };
-  await updateJson<FoodDoc>(`food/${d}.json`, { date: d, entries: [] }, (cur) => ({ ...cur, entries: [...cur.entries, entry] }));
+  await updateJson<FoodDoc>(at(`food/${d}.json`), { date: d, entries: [] }, (cur) => ({ ...cur, entries: [...cur.entries, entry] }));
   return NextResponse.json({ ok: true, entry });
 }
 
 // PATCH: change portion scale. DELETE: remove entry.
 export async function PATCH(req: Request) {
+  const at = await mine();
   const { date, id, scale } = await req.json();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return NextResponse.json({ error: "bad date" }, { status: 400 });
   const s = Math.max(0.1, Math.min(5, Number(scale) || 1));
-  await updateJson<FoodDoc>(`food/${date}.json`, { date, entries: [] }, (cur) => ({ ...cur, entries: cur.entries.map((e) => (e.id === id ? { ...e, scale: s } : e)) }));
+  await updateJson<FoodDoc>(at(`food/${date}.json`), { date, entries: [] }, (cur) => ({ ...cur, entries: cur.entries.map((e) => (e.id === id ? { ...e, scale: s } : e)) }));
   return NextResponse.json({ ok: true });
 }
 export async function DELETE(req: Request) {
+  const at = await mine();
   const { date, id } = await req.json();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "") || !/^[a-z0-9-]+$/i.test(id || "")) return NextResponse.json({ error: "bad request" }, { status: 400 });
   let gone: FoodEntry | undefined;
-  await updateJson<FoodDoc>(`food/${date}.json`, { date, entries: [] }, (cur) => { gone = cur.entries.find((e) => e.id === id); return { ...cur, entries: cur.entries.filter((e) => e.id !== id) }; });
+  await updateJson<FoodDoc>(at(`food/${date}.json`), { date, entries: [] }, (cur) => { gone = cur.entries.find((e) => e.id === id); return { ...cur, entries: cur.entries.filter((e) => e.id !== id) }; });
   // A deleted meal no longer counts toward a remembered food, and a food only that meal taught is forgotten, so a bad first guess can be retried.
-  if (gone) await updateJson<FoodsDoc>("foods.json", { items: {} }, (cur) => {
+  if (gone) await updateJson<FoodsDoc>(at("foods.json"), { items: {} }, (cur) => {
     for (const it of gone!.items) { const k = keyOf(it.name), was = cur.items[k]; if (!was) continue; if (was.n <= 1) delete cur.items[k]; else cur.items[k] = { ...was, n: was.n - 1 }; }
     return cur;
   });
-  await deletePhoto(id);
+  await deletePhoto(at(`photos/${id}.jpg`));
   return NextResponse.json({ ok: true });
 }
