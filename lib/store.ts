@@ -32,11 +32,12 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Read, change, write back. If something else wrote the file in between, read again and retry.
 // A sync must never fail outright over this, so after the retries it re-reads once more and writes without the check.
 export async function updateJson<T>(path: string, fallback: T, fn: (cur: T) => T) {
-  for (let i = 0; i < 6; i++) {
-    const { data, etag } = await readJson<T>(path);
-    let tag = etag;
+  for (let i = 0; i < 10; i++) {
     // From the second try on, ask the storage API for the file's tag instead of trusting the one that came with the download.
-    if (i > 0 && data && !LOCAL) { try { tag = (await head(path)).etag || etag; } catch {} }
+    // The tag has to come before the contents. The other way round, a save landing in between gets a fresh tag matched to old contents, and is wiped out.
+    let first: string | null = null;
+    if (i > 0 && !LOCAL) { try { first = (await head(path)).etag; } catch {} }
+    const { data, etag } = await readJson<T>(path), tag = first || etag;
     const next = fn(data ?? structuredClone(fallback));
     try { await writeJson(path, next, tag); return next; }
     catch (e: any) { if (!clashed(e)) throw e; await pause(120 + Math.random() * 400 * (i + 1)); }
