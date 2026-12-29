@@ -18,7 +18,7 @@ export function New({ today, first }: { today: string; first: boolean }) {
   const ideas = [mk(`${month} dozen`, "workouts", "12"), mk("20 days of 8,000", "days", "20"), mk("A million together", "steps", "1000000", true), mk("Ten hours", "minutes", "600")];
   const set = (p: Partial<Form>) => setF({ ...f!, ...p });
   async function save(e: React.FormEvent) { e.preventDefault(); setBusy(true); setErr(""); try { await post({ op: "add", ...f }); setF(null); router.refresh(); } catch (e: any) { setErr(e.message); } setBusy(false); }
-  return (<section className="panel"><h2 className="head">{first ? "Start the first one" : "Start another"}</h2>
+  return (<section className="panel"><h2 className="head t-trophy">{first ? "Start the first one" : "Start another"}</h2>
     <div className="row-btns">{ideas.map((i) => <button key={i.title} className={"btn sm" + (f?.title === i.title ? " pick" : "")} onClick={() => setF(i)}>{i.title}</button>)}<button className="btn sm" onClick={() => setF(mk("", "steps", ""))}>Make your own</button></div>
     {f ? <form onSubmit={save} style={{ marginTop: 16, display: "grid", gap: 12 }}>
       <label>Name<input type="text" value={f.title} maxLength={60} onChange={(e) => set({ title: e.target.value })} /></label>

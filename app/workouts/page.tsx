@@ -43,8 +43,8 @@ export default async function Workouts() {
     <div className="dayhead"><div><h1>Workouts</h1><div className="when">{follow ? "Mon, Tue, Thu and a long Friday. Wed, Sat and Sun are yours to pick." : "Pick a routine for today, or follow the 2027 triathlon plan."}</div></div>{follow ? null : <a className="btn sm" href="/enter">Add a workout</a>}</div>
     <div className="cols">
       <div>
-        {follow ? null : <><section className="panel"><h2 className="head">Pick something for today</h2><div style={{ marginTop: 8 }}><Optional date={t} extras={by[t]?.log?.extras || []} sunday={false} /></div></section>
-          <section className="panel nudge"><div><h2 className="head">2027 triathlon plan</h2><p className="small mute" style={{ marginTop: 4 }}>Two races, and a decision on a third by June. Follow it and each session shows up on your Today page. Your own plan can go here later.</p></div><Follow on={false} /></section></>}
+        {follow ? null : <><section className="panel"><h2 className="head t-move">Pick something for today</h2><div style={{ marginTop: 8 }}><Optional date={t} extras={by[t]?.log?.extras || []} sunday={false} /></div></section>
+          <section className="panel nudge"><div><h2 className="head t-flag">2027 triathlon plan</h2><p className="small mute" style={{ marginTop: 4 }}>Two races, and a decision on a third by June. Follow it and each session shows up on your Today page. Your own plan can go here later.</p></div><Follow on={false} /></section></>}
         {WEEKS.filter((w) => w.week >= cur - 1).map((w) => {
           const days = ALL.filter((s) => s.week === w.week);
           return (<details key={w.week} className="panel wk" open={!follow ? undefined : w.week === cur || (w.week === cur + 1 && weekday(t) === "Sun") || undefined}>
@@ -54,7 +54,7 @@ export default async function Workouts() {
               return (<div className="sess" key={i} style={{ opacity: s.sport === "Off" ? 0.6 : 1 }}>
                 <span className="mute">{weekday(s.date)} {pretty(s.date).split(" ")[1]}</span>
                 <i style={{ background: s.sport === "Optional" || s.sport === "Off" ? "transparent" : color(s.sport), border: s.sport === "Optional" ? "2px dotted var(--mute)" : undefined }} />
-                <span>{s.sport === "Off" || s.sport === "Optional" ? null : <strong style={{ fontStretch: "88%" }}>{label(s.sport)}. </strong>}<span className={s.sport === "Optional" || s.sport === "Off" ? "mute" : ""}>{s.text}</span>
+                <span>{s.sport === "Off" || s.sport === "Optional" ? null : <strong>{label(s.sport)}. </strong>}<span className={s.sport === "Optional" || s.sport === "Off" ? "mute" : ""}>{s.text}</span>
                   {r?.status === "done" ? <span className="done-tag"><Check /> {r.verdict}</span> : r?.status === "missed" ? <span className="opt-tag">Not recorded</span> : null}</span>
                 <span className="bib m">{s.min || ""}</span>
               </div>); })}
@@ -64,7 +64,7 @@ export default async function Workouts() {
       <div>
         {now ? <Rep title="This week so far" r={now} /> : !follow ? null : <section className="panel"><h2 className="head">Reports start with the plan</h2><p className="mute small" style={{ marginTop: 8 }}>Once you train, each session shows planned against actual here and on Today, with a weekly total.</p></section>}
         {last ? <Rep title="Last week" r={last} /> : null}
-        <section className="panel"><h2 className="head">House rules</h2>
+        <section className="panel"><h2 className="head t-chart">House rules</h2>
           <ul style={{ margin: "10px 0 0", paddingLeft: 18, fontSize: 14.5, color: "var(--mute)", display: "grid", gap: 6 }}>
             <li>Bad week? Keep Friday and Monday. Drop the rest first.</li>
             <li>Z2 means you can talk in full sentences.</li>

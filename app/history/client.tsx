@@ -30,7 +30,7 @@ export default function HistoryClient({ h }: { h: Hist }) {
   return (<>
     <div className="dayhead"><div><h1>History</h1>
       <div className="when">{fmt(counted)} workouts and {fmt((h.series.weight || []).length)} weigh-ins since {MON[+first.slice(5, 7) - 1]} {first.slice(0, 4)}.</div></div></div>
-    {h.span < 120 ? <section className="panel" style={{ marginBottom: 16, background: "var(--raised)" }}>
+    {h.span < 120 ? <section className="panel" style={{ marginBottom: 16}}>
       <h2 className="head">Your history isn't loaded yet</h2>
       <p style={{ marginTop: 6, maxWidth: 640 }}>The hub has {h.span === 1 ? "one day" : `${h.span} days`} on record, so the ranges and the calendar have nothing to move through. <a className="link" href="/setup">Open Setup and load your history file</a> to bring in the years before.</p>
     </section> : null}
@@ -41,7 +41,7 @@ export default function HistoryClient({ h }: { h: Hist }) {
     </div>
     <div className="cols">
       <div>
-        {card("weight", "Weight", "lb", "var(--foam)", 1, "Stray scale readings are left out.")}
+        {card("weight", "Weight", "lb", "var(--swim)", 1, "Stray scale readings are left out.")}
         {card("bodyFat", "Body fat", "%", "var(--bike)", 1)}
         {card("leanMass", "Lean mass", "lb", "var(--fuel)", 1)}
         <Training h={h} i0={i0} i1={i1} dateAt={dateAt} key={"t" + days} />
@@ -111,6 +111,7 @@ function LineCard({ title, unit, color, digits, pts, i0, i1, dateAt, pretty, not
     const low = inr.reduce<[number, number] | null>((a, p) => (!a || p[1] < a[1] ? p : a), null), high = inr.reduce<[number, number] | null>((a, p) => (!a || p[1] > a[1] ? p : a), null);
     return { buckets, b, lo, hi, latest: inr[inr.length - 1] || null, low, high, firstV: inr[0] || null };
   }, [pts, i0, i1, span]);
+  const icon = /Sleep|readiness/.test(title) ? "var(--i-bed)" : /Weight|fat|mass/.test(title) ? "var(--i-body)" : /Calories|load/.test(title) ? "var(--i-flame)" : /Steps/.test(title) ? "var(--i-move)" : "var(--i-heart)";
   const x = (i: number) => (span <= 1 ? W / 2 : padL + ((i - i0) / (span - 1)) * (W - padL - 4)), y = (v: number) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
   // break the line where there is a real gap in the record, so a missing year doesn't read as a straight trend
   const gap = Math.max(b * 3, 45);
@@ -125,12 +126,12 @@ function LineCard({ title, unit, color, digits, pts, i0, i1, dateAt, pretty, not
   const shown = S ? S.v : latest?.[1];
   const before = !buckets.length ? [...pts].reverse().find((p) => p[0] < i0) : null;
   if (!buckets.length) return (<section className="panel">
-    <div className="ch-head"><div><h2 className="head">{title}</h2><div className="small mute">Nothing in this range.{before ? <> The last reading was {fmt(before[1], digits)}{unit ? ` ${unit}` : ""} on <a className="link" href={`/day/${dateAt(before[0])}`}>{pretty(before[0])}</a>.</> : pts.length ? "" : " Nothing has ever been recorded for this."}</div></div></div>
+    <div className="ch-head"><div><h2 className="head t-heart" style={{ "--t": color === "var(--foam)" ? "var(--swim)" : color, "--i": icon } as React.CSSProperties}>{title}</h2><div className="small mute">Nothing in this range.{before ? <> The last reading was {fmt(before[1], digits)}{unit ? ` ${unit}` : ""} on <a className="link" href={`/day/${dateAt(before[0])}`}>{pretty(before[0])}</a>.</> : pts.length ? "" : " Nothing has ever been recorded for this."}</div></div></div>
   </section>);
   const when = S ? (S.n === 1 || b === 1 ? pretty(S.a) : `${pretty(S.a, false)} to ${pretty(S.z)}, average of ${S.n}`) : latest ? `Latest, ${pretty(latest[0])}` : "No readings in this range";
   const change = firstV && latest && firstV[0] !== latest[0] ? latest[1] - firstV[1] : null;
   return (<section className="panel">
-    <div className="ch-head"><div><h2 className="head">{title}</h2><div className="small mute">{when}{S && (S.n === 1 || b === 1) ? <> <a className="link" href={`/day/${dateAt(S.a)}`}>Open day</a></> : null}</div></div>
+    <div className="ch-head"><div><h2 className="head t-heart" style={{ "--t": color === "var(--foam)" ? "var(--swim)" : color, "--i": icon } as React.CSSProperties}>{title}</h2><div className="small mute">{when}{S && (S.n === 1 || b === 1) ? <> <a className="link" href={`/day/${dateAt(S.a)}`}>Open day</a></> : null}</div></div>
       <div className="bib ch-val">{shown == null ? "–" : fmt(shown, digits)}<small>{unit}</small></div></div>
     <div ref={ref} className="chart" style={{ height: H }} onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => { if (e.pointerType === "mouse") setSel(null); }}>
       {W ? <svg width={W} height={H} role="img" aria-label={`${title} over time`}>
@@ -166,7 +167,7 @@ function Training({ h, i0, i1, dateAt }: { h: Hist; i0: number; i1: number; date
   // one handler on the whole strip, so dragging a finger across the bars scrubs through them
   const scrub = (e: React.PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(); setSel(Math.max(0, Math.min(bins.length - 1, Math.floor(((e.clientX - r.left) / r.width) * bins.length)))); };
   return (<section className="panel">
-    <div className="ch-head"><div><h2 className="head">Training hours</h2><div className="small mute">{S ? S.label : `By ${mode}, whole range`}</div></div>
+    <div className="ch-head"><div><h2 className="head t-move">Training hours</h2><div className="small mute">{S ? S.label : `By ${mode}, whole range`}</div></div>
       <div className="bib ch-val">{fmt(tot(show), 1)}<small>h</small></div></div>
     <div className="bars hist" onPointerMove={scrub} onPointerDown={scrub} onPointerLeave={(e) => { if (e.pointerType === "mouse") setSel(null); }}>
       {bins.map((b, n) => <div key={b.k} className={"col" + (sel === n ? " on" : "")}>
@@ -184,7 +185,7 @@ function Years({ h, dateAt }: { h: Hist; dateAt: (i: number) => string }) {
       r.n++; r.hrs += min / 60; if (s === "Swim") r.swim += dist; if (s === "Bike") r.ride += dist; if (s === "Run") r.run += dist; m.set(y, r); }
     return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0])); }, [h, dateAt]);
   if (!rows.length) return null;
-  return (<section className="panel"><h2 className="head">Year by year</h2>
+  return (<section className="panel"><h2 className="head t-chart">Year by year</h2>
     <div className="tblwrap"><table className="tbl"><thead><tr><th>Year</th><th>Workouts</th><th>Hours</th><th>Swim, yd</th><th>Ride, mi</th><th>Run, mi</th></tr></thead>
       <tbody>{rows.map(([y, r]) => <tr key={y}><td>{y}</td><td>{fmt(r.n)}</td><td>{fmt(r.hrs)}</td><td>{r.swim ? fmt(r.swim) : "–"}</td><td>{r.ride ? fmt(r.ride) : "–"}</td><td>{r.run ? fmt(r.run) : "–"}</td></tr>)}</tbody></table></div>
     <p className="small mute" style={{ marginTop: 10 }}>Walks and hikes are left out. Distances only count workouts that recorded one.</p>
@@ -204,7 +205,7 @@ function Calendar({ h, dateAt }: { h: Hist; dateAt: (i: number) => string }) {
   const years = Array.from({ length: +h.today.slice(0, 4) - +h.start.slice(0, 4) + 1 }, (_, k) => +h.today.slice(0, 4) - k);
   const pick = (yy: number, mm: number) => { let v = `${yy}-${String(mm).padStart(2, "0")}`; if (v < h.start.slice(0, 7)) v = h.start.slice(0, 7); if (v > h.today.slice(0, 7)) v = h.today.slice(0, 7); setYm(v); };
   return (<section className="panel">
-    <div className="ch-head"><h2 className="head">Open a day</h2>
+    <div className="ch-head"><h2 className="head t-flag">Open a day</h2>
       <div className="calnav"><button className="btn sm" onClick={() => step(-1)} aria-label="Previous month" disabled={ym <= lo}>‹</button>
         <select aria-label="Month" value={mo} onChange={(e) => pick(y, +e.target.value)}>{MON.map((m, k) => <option key={m} value={k + 1} disabled={inRange(y, k + 1) === false}>{m}</option>)}</select>
         <select aria-label="Year" value={y} onChange={(e) => pick(+e.target.value, mo)}>{years.map((v) => <option key={v} value={v}>{v}</option>)}</select>

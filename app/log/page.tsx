@@ -1,7 +1,7 @@
 import { loadDays, loadSettings } from "@/lib/data";
 import { today, addDays, pretty, weekdayLong } from "@/lib/dates";
 import { sumTotals } from "@/lib/types";
-import { Lane } from "../charts";
+import { Gauge } from "../charts";
 import Capture, { EntryControls } from "./capture";
 export const dynamic = "force-dynamic";
 const r0 = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -21,11 +21,9 @@ export default async function Log({ searchParams }: { searchParams: Promise<{ d?
     <div className="cols flip capfirst">
       <div>
         <section className="hero" style={{ display: "block" }}>
-          <div className="bib hero-num" style={{ fontSize: "clamp(72px,18vw,112px)" }}>{r0(tot.kcal)}</div>
-          <div className="hero-cap">calories eaten <span>of {r0(settings.kcalTarget)}</span></div>
-          <div className="lanes" style={{ marginTop: 18 }}>
-            <Lane name="Calories" value={tot.kcal} target={settings.kcalTarget} unit=" kcal" color="var(--fuel)" />
-            <Lane name="Protein" value={tot.protein} target={settings.proteinTarget} unit=" g" color="var(--fuel)" />
+          <div className="glance two" style={{ margin: 0 }}>
+            <div><h2 className="head t-flame">Calories</h2><Gauge frac={tot.kcal / settings.kcalTarget} color={tot.kcal > settings.kcalTarget ? "var(--run)" : "var(--bike)"} big={r0(tot.kcal)} small={`of ${r0(settings.kcalTarget)}`} /></div>
+            <div><h2 className="head t-food">Protein</h2><Gauge frac={tot.protein / settings.proteinTarget} color="var(--fuel)" big={`${r0(tot.protein)}g`} small={`of ${r0(settings.proteinTarget)} g`} /></div>
           </div>
           <div className="split" aria-label="Share of calories from protein, carbs and fat"><i style={{ width: `${(pk / sum) * 100}%`, background: "var(--fuel)" }} /><i style={{ width: `${(ck / sum) * 100}%`, background: "var(--bike)" }} /><i style={{ width: `${(fk / sum) * 100}%`, background: "var(--run)" }} /></div>
           <div className="legend"><span><i style={{ background: "var(--fuel)" }} />Protein {r0(tot.protein)} g</span><span><i style={{ background: "var(--bike)" }} />Carbs {r0(tot.carbs)} g</span><span><i style={{ background: "var(--run)" }} />Fat {r0(tot.fat)} g</span><span>Fiber {r0(tot.fiber)} g</span></div>

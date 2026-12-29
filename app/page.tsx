@@ -2,7 +2,7 @@ import { loadDays, loadSettings, configStatus, lastSync, loadMeasures } from "@/
 import { today, lastNDays, addDays, weekday, weekdayLong, pretty, dayNum, daysUntil, mondayOf, hm } from "@/lib/dates";
 import { sumTotals, FEEL, SITES } from "@/lib/types";
 import { SESSIONS as PLAN, WEEKS, RACES, PLAN_START, SEASON_END, weekOf, dayPlan, isOptionalDay, sportOf, color, label, report, type Report } from "@/lib/plan";
-import { Spark, Lane, StackBars, FuelBars } from "./charts";
+import { Spark, Glance, StackBars, FuelBars } from "./charts";
 import { SportIcon, Check, Bowl } from "./icons";
 import { Feel, MarkDone, Optional } from "./today-client";
 export const dynamic = "force-dynamic";
@@ -50,6 +50,10 @@ export default async function Page() {
   const maxMin = Math.max(30, ...weekReps.flatMap((x) => x.reps.map((r) => r.min)));
   const sleep = latest("sleep");
 
+  const slept = sleep && sleep.date >= addDays(t, -1) ? sleep.v : null;
+  const rh = series("restingHr").filter((v): v is number => v != null), rl = latest("restingHr");
+  const rhr = rl ? { v: rl.v, lo: Math.min(...rh), hi: Math.max(...rh), pos: Math.max(...rh) > Math.min(...rh) ? (rl.v - Math.min(...rh)) / (Math.max(...rh) - Math.min(...rh)) : 0.5 } : null;
+
   // 8-week training chart
   const weeks8 = Array.from({ length: 8 }, (_, i) => addDays(mon, (i - 7) * 7));
   const sports = ["Swim", "Bike", "Run", "Strength", "HIIT", "Stretch", "Other"];
@@ -84,21 +88,17 @@ export default async function Page() {
     {settings.unset ? <section className="panel nudge"><div><h2 className="head">Pick your own targets</h2><p className="small mute" style={{ marginTop: 4 }}>The calorie and protein numbers below are placeholders until you do.</p></div><a className="btn go sm" href="/settings">Set targets</a></section> : null}
     <div className="cols">
       <div>
-        <section className="hero">
-          <div className="hero-left">
-            <div className={"bib hero-num" + (left < 0 ? " over" : "")}>{n0(Math.abs(left))}</div>
-            <div className="hero-cap">{left < 0 ? "calories over today" : "calories left today"} <span>of {n0(settings.kcalTarget)}</span></div>
-          </div>
-          <div className="lanes">
-            <Lane name="Eaten" value={food.kcal} target={settings.kcalTarget} unit=" kcal" color="var(--fuel)" />
-            <Lane name="Protein" value={food.protein} target={settings.proteinTarget} unit=" g" color="var(--fuel)" />
-            <Lane name="Training this week" value={doneMin} target={Math.max(plannedMin, doneMin, 1)} color="var(--bike)" fmt={hm} unit=" h" bare={!plannedMin} />
-            <Lane name="Sleep last night" value={sleep && sleep.date >= addDays(t, -1) ? sleep.v : null} target={8} unit=" h" color="var(--rest)" fmt={(n) => n.toFixed(1)} />
-          </div>
-        </section>
+        <div className="glance">
+          <Glance icon="flame" title="Calories" href="/log" frac={food.kcal / settings.kcalTarget} color={left < 0 ? "var(--run)" : "var(--bike)"} big={n0(Math.abs(left))} small={left < 0 ? "over" : "left"} foot={`${n0(food.kcal)} eaten`} sub={`of ${n0(settings.kcalTarget)}`} />
+          <Glance icon="food" title="Protein" href="/log" frac={food.protein / settings.proteinTarget} color="var(--fuel)" big={n0(food.protein)} small="grams" foot={`${n0(Math.max(0, settings.proteinTarget - food.protein))} g to go`} sub={`of ${n0(settings.proteinTarget)} g`} />
+          <Glance icon="move" title="Steps" href={`/day/${t}`} frac={(m(t, "steps") || 0) / 8000} color="var(--swim)" big={n0(m(t, "steps"))} foot={avg("steps", 7) != null ? `${n0(avg("steps", 7))} a day` : "No steps yet"} sub={avg("steps", 7) != null ? "7-day average" : "synced or typed in"} />
+          <Glance icon="bed" title="Sleep" href={`/day/${t}`} frac={slept == null ? null : slept / 8} color="var(--rest)" big={slept == null ? "–" : slept.toFixed(1)} small="hours" foot={avg("sleep", 7) != null ? `${n0(avg("sleep", 7), 1)} h a night` : "No sleep yet"} sub={avg("sleep", 7) != null ? "7-night average" : "wear a watch to bed"} />
+          <Glance icon="chart" title="Training" href="/workouts" frac={doneMin / Math.max(plannedMin || 150, 1)} color="var(--fuel)" big={hm(doneMin)} small="this week" foot={plannedMin ? `${hm(plannedMin)} planned` : "2:30 is a good week"} sub={plannedMin ? "this week" : "150 minutes"} />
+          <Glance icon="heart" title="Resting HR" href="/history" frac={rhr ? rhr.pos : null} color="var(--run)" zones={["var(--swim)", "var(--fuel)", "var(--bike)", "var(--run)"]} big={rhr ? n0(rhr.v) : "–"} small="bpm" foot={rhr ? `${n0(rhr.lo)} to ${n0(rhr.hi)}` : "No reading yet"} sub={rhr ? "your 8-week range" : "from a watch"} />
+        </div>
 
         <section className="panel">
-          <h2 className="head">{!mine ? "Move today" : !started ? "Before the plan starts" : optional && !todayRep.length ? "Today is optional" : "Today's training"}</h2>
+          <h2 className="head t-move">{!mine ? "Move today" : !started ? "Before the plan starts" : optional && !todayRep.length ? "Today is optional" : "Today's training"}</h2>
           {!started ? <p className="mute" style={{ marginTop: 6 }}>The plan starts {weekdayLong(PLAN_START)}, {pretty(PLAN_START)}. Until then nothing is scheduled, and anything you record still shows up here.</p> : null}
           <div style={{ marginTop: 14 }}>
             {todayRep.map((r, i) => <Slab key={i} r={r} />)}
@@ -111,7 +111,7 @@ export default async function Page() {
         </section>
 
         {yRep.length ? <section className="panel">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><h2 className="head">How yesterday went</h2><a className="link small" href={`/day/${addDays(t, -1)}`}>Review the day</a></div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><h2 className="head t-chart">How yesterday went</h2><a className="link small" href={`/day/${addDays(t, -1)}`}>Review the day</a></div>
           <div style={{ marginTop: 14 }}>{yRep.map((r, i) => <Slab key={i} r={r} />)}
             {by[addDays(t, -1)]?.log?.feel ? <p className="small" style={{ marginTop: 12 }}>You said it felt <strong>{FEEL[by[addDays(t, -1)].log!.feel!].toLowerCase()}</strong>.{by[addDays(t, -1)].log!.note ? ` "${by[addDays(t, -1)].log!.note}"` : ""}</p>
               : yRep.some((r) => r.status === "done") ? <Feel date={addDays(t, -1)} feel={undefined} note={by[addDays(t, -1)]?.log?.note} /> : null}
@@ -120,7 +120,7 @@ export default async function Page() {
 
         <section className="panel">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-            <h2 className="head">This week</h2><span className="small mute">{mine ? `${hm(doneMin)} done of ${hm(plannedMin)} planned` : `${hm(doneMin)} of movement`}</span></div>
+            <h2 className="head t-chart">This week</h2><span className="small mute">{mine ? `${hm(doneMin)} done of ${hm(plannedMin)} planned` : `${hm(doneMin)} of movement`}</span></div>
           <div className="week">{weekReps.map(({ d, reps, extras, other }) => (
             <a key={d} href={d <= t ? `/day/${d}` : "/workouts"} className={"wd" + (d === t ? " today" : "")} aria-label={`${weekdayLong(d)}: ${reps.map((r) => `${label(r.sport)} ${r.min} min ${r.status}`).join(", ") || "optional or rest"}`}>
               <span className="l">{weekday(d)}</span><span className="bib n">{dayNum(d)}</span>
@@ -136,7 +136,7 @@ export default async function Page() {
         </section>
 
         <section className="panel">
-          <h2 className="head">Fuel, last 14 days</h2>
+          <h2 className="head t-food">Fuel, last 14 days</h2>
           <FuelBars eaten={eaten14} burned={burned14} target={settings.kcalTarget} labels={[pretty(last14[0]), "Today"]} />
           <div className="legend"><span><i style={{ background: "var(--fuel)" }} />Eaten</span><span><i style={{ background: "var(--foam)", height: 3, borderRadius: 2 }} />Burned</span><span><i style={{ borderTop: "2px dashed var(--mute)", height: 0, borderRadius: 0 }} />Target</span></div>
         </section>
@@ -144,17 +144,17 @@ export default async function Page() {
 
       <div>
         {mine ? <section className="panel">
-          <h2 className="head">Season</h2>
+          <h2 className="head t-flag">Season</h2>
           <div className="season-wrap">
-            <div className="season">{phases.map((p, i) => <span key={p.p} className="ph" style={{ flex: p.n, background: i % 2 ? "var(--raised)" : "#1b3a57" }}>{p.n >= 5 ? p.p : ""}</span>)}</div>
+            <div className="season">{phases.map((p, i) => <span key={p.p} className="ph" style={{ flex: p.n, background: i % 2 ? "var(--raised)" : "light-dark(#dcdce2,#474747)" }}>{p.n >= 5 ? p.p : ""}</span>)}</div>
             {RACES.map((r) => <span key={r.name} className="flag" style={{ left: `calc(${pos(r.date)}% - 2px)`, background: r.color }} />)}
             {started ? <span className="now" style={{ left: `${pos(t)}%` }} aria-label="Today" /> : null}
           </div>
-          <div className="races">{RACES.map((r) => <div className="race" key={r.name}><i style={{ background: r.color }} /><div><strong style={{ fontStretch: "88%" }}>{r.name}</strong><div className="small mute">{r.kind} · {pretty(r.date)}</div></div><div className="bib d">{daysUntil(r.date)}<small>days</small></div></div>)}</div>
+          <div className="races">{RACES.map((r) => <div className="race" key={r.name}><i style={{ background: r.color }} /><div><strong>{r.name}</strong><div className="small mute">{r.kind} · {pretty(r.date)}</div></div><div className="bib d">{daysUntil(r.date)}<small>days</small></div></div>)}</div>
         </section> : null}
 
         <section className="panel">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><h2 className="head">Body</h2><a className="link small" href="/history">All history</a></div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><h2 className="head t-body">Body</h2><a className="link small" href="/history">All history</a></div>
           <div style={{ marginTop: 6 }}>
             {trend("w", "Weight", w ? `last weighed ${pretty(w.date)}` : sync ? "no weigh-in in the last 8 weeks" : "from a scale, or typed in", "lb", 1, "var(--foam)", w?.v, series("weight"), wDelta)}
             {trend("r", "Resting heart rate", "8 weeks", "bpm", 0, "var(--run)", latest("restingHr")?.v, series("restingHr"))}
@@ -166,7 +166,7 @@ export default async function Page() {
         </section>
 
         <section className="panel">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><h2 className="head">Measurements</h2><a className="link small" href="/measure">{measures.length ? "Record or edit" : "Add yours"}</a></div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><h2 className="head t-body">Measurements</h2><a className="link small" href="/measure">{measures.length ? "Record or edit" : "Add yours"}</a></div>
           {measures.length ? <div style={{ marginTop: 6 }}>{SITES.map(([k, name]) => { const have = measures.filter((e) => e.v[k] != null); if (!have.length) return null; const first = have[0], last = have[have.length - 1], d = last.v[k] - first.v[k];
             return <div className="num" key={k}><div className="k">{name}<small>{have.length > 1 ? `${Math.abs(d) < 0.05 ? "Unchanged" : `${d < 0 ? "Down" : "Up"} ${+Math.abs(d).toFixed(2)} in`} since ${pretty(first.date)}, ${first.date.slice(0, 4)}` : "One reading so far"}, last measured {pretty(last.date)}, {last.date.slice(0, 4)}</small></div>
               <div className="bib v">{+last.v[k].toFixed(2)}<small>in</small></div></div>; })}</div>
@@ -174,13 +174,13 @@ export default async function Page() {
         </section>
 
         <section className="panel">
-          <h2 className="head">Training by week</h2>
+          <h2 className="head t-chart">Training by week</h2>
           <StackBars cols={cols} ghost={ghost} labels={[`Week of ${pretty(weeks8[0])}`, "This week"]} />
           <div className="legend"><span><i style={{ background: "var(--swim)" }} />Swim</span><span><i style={{ background: "var(--bike)" }} />Ride</span><span><i style={{ background: "var(--run)" }} />Run</span><span><i style={{ background: "var(--lift)" }} />{mine ? "Optional" : "Other"}</span>{mine ? <span><i style={{ border: "2px dashed var(--line)" }} />Planned</span> : null}</div>
         </section>
 
         <section className="panel">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><h2 className="head">Eaten today</h2><a className="link small" href="/log">Open food log</a></div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><h2 className="head t-food">Eaten today</h2><a className="link small" href="/log">Open food log</a></div>
           <div style={{ marginTop: 6 }}>
             {(T.food?.entries || []).length === 0 ? <p className="mute" style={{ marginTop: 8 }}>Nothing logged yet. Take a photo of your next meal.</p> :
               T.food!.entries.map((e) => <div className="meal" key={e.id}>{e.photo ? <img src={`/api/photo/${e.id}`} alt="" /> : <span className="ph"><Bowl /></span>}

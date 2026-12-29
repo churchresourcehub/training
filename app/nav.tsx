@@ -11,19 +11,22 @@ const TABS: { href: string; label: string; tint: string; icon: React.ReactNode; 
     subs: [{ href: "/meals", label: "This week" }, { href: "/meals/recipes", label: "Recipes" }, { href: "/meals/groceries", label: "Groceries" }] },
   { href: "/challenges", label: "Challenges", tint: "var(--rest)", icon: <svg viewBox="0 0 24 24" {...P}><path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4.5c0 3 1.2 5 3.8 5M16 6h3.5c0 3-1.2 5-3.8 5M12 14v4M8.5 20.5h7" /></svg>, subs: [] },
 ];
+const WASH = [["#ffb185", "#ffb3b8"], ["#ffd08a", "#ffc3a3"], ["#b9e8a8", "#d8efb8"], ["#c3b4ff", "#e3c1f5"]]; // each section has its own daylight
 const BARS = [15, 7, 9, 6, 10, 5, 4];
-export function Mark() { return <svg className="mark-m" viewBox="0 0 26 18" aria-hidden="true">{BARS.map((h, i) => <rect key={i} x={i * 3.7} y={17 - h} width="2.6" height={h} rx="1.3" fill={i ? "currentColor" : "var(--fuel)"} opacity={i ? 0.38 : 1} />)}</svg>; }
+export function Mark() { return <svg className="mark-m" viewBox="0 0 26 18" aria-hidden="true">{BARS.map((h, i) => <rect key={i} x={i * 3.7} y={17 - h} width="2.6" height={h} rx="1.3" fill={i ? "currentColor" : "var(--bike)"} opacity={i ? 0.4 : 1} />)}</svg>; }
 export function Brand() { return <a href="/" className="brand"><Mark />Monday</a>; }
 const under = (path: string, h: string) => path === h || path.startsWith(h + "/");
 
 export default function Nav({ name, color }: { name: string; color: string }) {
   const path = usePathname();
-  if (path.startsWith("/login") || path.startsWith("/join")) return null;
+  if (path.startsWith("/login") || path.startsWith("/join")) return <div className="wash" />;
   const you = under(path, "/you");
   const tab = you ? null : TABS.slice(1).find((t) => under(path, t.href)) || TABS[0];
   // the most specific match wins, so /meals/recipes lights Recipes and not This week
   const sub = tab?.subs.filter((s) => (s.href === "/" ? path === "/" : under(path, s.href)) || s.also?.some((a) => under(path, a))).sort((a, b) => b.href.length - a.href.length)[0];
+  const wash = tab ? WASH[TABS.indexOf(tab)] : WASH[0];
   return (<>
+    <div className="wash" style={{ "--wash-a": `light-dark(${wash[0]},transparent)`, "--wash-b": `light-dark(${wash[1]},transparent)` } as React.CSSProperties} />
     <header className="topbar"><Brand />
       <nav className="topnav" aria-label="Sections">{TABS.map((t) => <a key={t.href} href={t.href} className={"nav" + (t === tab ? " on" : "")} style={{ "--tint": t.tint } as React.CSSProperties} aria-current={t === tab ? "page" : undefined}>{t.label}</a>)}</nav>
       <a href="/you" className={"face" + (you ? " on" : "")} style={{ background: color }} aria-label="You and your settings">{(name || "?").slice(0, 1).toUpperCase()}</a>

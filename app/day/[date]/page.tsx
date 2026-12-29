@@ -39,9 +39,9 @@ export default async function Day({ params }: { params: Promise<{ date: string }
   const body = v.stats.filter((s) => ["weight", "bodyFat", "leanMass", "bmi", "waist"].includes(s.key));
   const rest = v.stats.filter((s) => (["sleep", "restingHr", "hrv", "vo2max", "hr", "walkHr", "respRate", "hrRecovery"].includes(s.key) || (s.key.startsWith("x:garmin_") && s.key !== "x:garmin_intensity_min")));
   const move = v.stats.filter((s) => !body.includes(s) && !rest.includes(s));
-  const Rows = ({ title, items }: { title: string; items: Stat[] }) => items.length ? (<section className="panel"><h2 className="head">{title}</h2>
+  const Rows = ({ title, items, icon }: { title: string; items: Stat[]; icon: string }) => items.length ? (<section className="panel"><h2 className={`head t-${icon}`}>{title}</h2>
     <div style={{ marginTop: 4 }}>{items.map((s) => <div className="num" key={s.key}><div className="k">{s.label}{versus(s) ? <small>{versus(s)}</small> : null}
-        {s.key === "sleep" && s.extra && s.extra.deep + s.extra.rem + s.extra.core > 0 ? <><span className="split" style={{ marginTop: 8 }} aria-hidden="true"><i style={{ width: `${(s.extra.deep / s.value) * 100}%`, background: "#6f5fe0" }} /><i style={{ width: `${(s.extra.core / s.value) * 100}%`, background: "var(--rest)" }} /><i style={{ width: `${(s.extra.rem / s.value) * 100}%`, background: "var(--swim)" }} /></span>
+        {s.key === "sleep" && s.extra && s.extra.deep + s.extra.rem + s.extra.core > 0 ? <><span className="split" style={{ marginTop: 8 }} aria-hidden="true"><i style={{ width: `${(s.extra.deep / s.value) * 100}%`, background: "color-mix(in srgb, var(--rest) 62%, #1a0f4d)" }} /><i style={{ width: `${(s.extra.core / s.value) * 100}%`, background: "var(--rest)" }} /><i style={{ width: `${(s.extra.rem / s.value) * 100}%`, background: "var(--swim)" }} /></span>
           <small>Deep {f(s.extra.deep, 1)} h, core {f(s.extra.core, 1)} h, REM {f(s.extra.rem, 1)} h{s.extra.awake ? `, awake ${f(s.extra.awake * 60)} min` : ""}</small></> : null}
         {s.key === "hr" && s.extra ? <small>Ranged from {s.extra.min} to {s.extra.max}</small> : null}</div>
       <div className="bib v">{s.text || f(s.value, s.digits)}<small>{s.unit}</small></div></div>)}</div></section>) : null;
@@ -54,7 +54,7 @@ export default async function Day({ params }: { params: Promise<{ date: string }
     <div className="cols">
       <div>
         <Read date={date} initial={read} ready={cfg.anthropic} hasData={hasData} key={date} />
-        <section className="panel"><h2 className="head">Training</h2>
+        <section className="panel"><h2 className="head t-move">Training</h2>
           {burn || wkKcal ? <div className="macros" style={{ marginTop: 10 }}>
             {burn ? <div><b className="bib">{f(burn.value)}</b>kcal burned, whole day</div> : null}
             {active ? <div><b className="bib">{f(active.value)}</b>{burn ? "from moving" : "kcal from moving"}</div> : null}
@@ -78,7 +78,7 @@ export default async function Day({ params }: { params: Promise<{ date: string }
           </div>
           <p className="small mute" style={{ marginTop: 14 }}>Before this day: {hm(v.load.week)} of training in the prior week, {hm(v.load.month)} in the prior four.</p>
         </section>
-        <section className="panel"><h2 className="head">Food</h2>
+        <section className="panel"><h2 className="head t-food">Food</h2>
           {food.length ? <><div className="macros" style={{ marginTop: 10 }}><div><b className="bib">{f(totals.kcal)}</b>kcal</div><div><b className="bib">{f(totals.protein)}</b>g protein</div><div><b className="bib">{f(totals.carbs)}</b>g carbs</div><div><b className="bib">{f(totals.fat)}</b>g fat</div></div>
             <div style={{ marginTop: 8 }}>{food.map((e) => <div className="meal" key={e.id}>{e.photo ? <img src={`/api/photo/${e.id}`} alt="" /> : <span className="ph"><Bowl /></span>}
               <div><div className="t">{e.title}</div><div className="small mute">{e.time}</div></div><div className="bib k">{f(e.totals.kcal * (e.scale ?? 1))}<small>kcal</small></div></div>)}</div></>
@@ -86,11 +86,11 @@ export default async function Day({ params }: { params: Promise<{ date: string }
         </section>
       </div>
       <div>
-        <Rows title="Body" items={body} />
-        <Rows title="Sleep and recovery" items={rest} />
-        <Rows title="Movement" items={move} />
-        <Rows title="Everything else recorded" items={v.others} />
-        {!v.stats.length ? <section className="panel"><h2 className="head">Numbers</h2><p className="mute" style={{ marginTop: 8 }}>No health data came in for this day.</p></section> : null}
+        <Rows icon="body" title="Body" items={body} />
+        <Rows icon="bed" title="Sleep and recovery" items={rest} />
+        <Rows icon="flame" title="Movement" items={move} />
+        <Rows icon="heart" title="Everything else recorded" items={v.others} />
+        {!v.stats.length ? <section className="panel"><h2 className="head t-heart">Numbers</h2><p className="mute" style={{ marginTop: 8 }}>No health data came in for this day.</p></section> : null}
       </div>
     </div>
   </main>);

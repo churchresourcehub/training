@@ -53,6 +53,8 @@ export async function me(): Promise<Person> { const id = await myId(); return (a
 export const pathFor = (id: string, p: string) => (id === OWNER ? p : `u/${id}/${p}`);
 export async function mine() { const id = await myId(); return (p: string) => pathFor(id, p); }
 
+// Bright on black, a little deeper on white, so a person's bar reads in both looks.
+export const shade = (hex: string) => `light-dark(color-mix(in srgb, ${hex} 84%, #000), ${hex})`;
 export const nameOf = (p: Person) => p.name || (p.id === OWNER ? "Host" : "Someone");
 export const cleanName = (s: unknown) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 30);
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();

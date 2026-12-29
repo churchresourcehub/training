@@ -11,7 +11,7 @@ export default function Read({ date, initial, ready, hasData }: { date: string; 
     catch (e: any) { setErr(e.message || "That didn't work."); } finally { setBusy(false); }
   }
   return (<section className="panel read">
-    <h2 className="head">What this day says</h2>
+    <h2 className="head t-heart">What this day says</h2>
     {read ? <>
       <p className="read-h">{read.headline}</p>
       {read.body.map((p, i) => <p key={i} className="read-p">{p}</p>)}

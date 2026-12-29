@@ -54,3 +54,10 @@ export function People({ people }: { people: Row[] }) {
       <div><button className="btn go" disabled={busy || !name.trim()}>Make invite link</button>{note}</div>
     </form></section>);
 }
+
+export function Look({ now }: { now: string }) {
+  const [v, setV] = useState(now);
+  const set = (k: string) => { setV(k); document.cookie = `look=${k}; path=/; max-age=31536000; samesite=lax`; if (k === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = k; };
+  return (<><div className="chips seg3" role="group" aria-label="Look">{[["auto", "Match phone"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => <button key={k} className={"chip" + (v === k ? " on" : "")} aria-pressed={v === k} onClick={() => set(k)}>{l}</button>)}</div>
+    <p className="small mute" style={{ marginTop: 10 }}>Saved on this device only.</p></>);
+}

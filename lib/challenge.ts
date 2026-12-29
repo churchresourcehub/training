@@ -1,6 +1,6 @@
 import { readJson } from "./store";
 import { loadHealth } from "./data";
-import { loadPeople, nameOf, pathFor, type Person } from "./people";
+import { loadPeople, nameOf, shade, pathFor, type Person } from "./people";
 import { sportOf } from "./plan";
 import { addDays, mondayOf, lastNDays } from "./dates";
 import type { MovesDoc } from "./types";
@@ -64,5 +64,5 @@ export function scoreOf(c: Challenge, log: Log, today: string): number {
 export type Member = { id: string; name: string; color: string; share: Person["share"]; log: Log };
 export async function loadGroup(today: string): Promise<Member[]> {
   const people = (await loadPeople()).filter((p) => p.joined), dates = lastNDays(400, today);
-  return Promise.all(people.map(async (p) => ({ id: p.id, name: nameOf(p), color: p.color, share: p.share, log: await loadMoves(p, dates) })));
+  return Promise.all(people.map(async (p) => ({ id: p.id, name: nameOf(p), color: shade(p.color), share: p.share, log: await loadMoves(p, dates) })));
 }
