@@ -1,7 +1,7 @@
 // Recipes, quantities and groceries. No server imports, so the browser can use it too.
 export type Ingredient = { qty: number | null; unit: string; item: string };
 export type Per = { kcal: number; protein: number; carbs: number; fat: number; fiber: number };
-export type Recipe = { id: string; title: string; serves: number; minutes?: number; ingredients: Ingredient[]; steps: string[]; per?: Per; by: string; at: string };
+export type Recipe = { id: string; title: string; serves: number; minutes?: number; ingredients: Ingredient[]; steps: string[]; per?: Per; by: string; at: string; source?: { url: string; site: string }; note?: string };
 export type RecipeDoc = { items: Recipe[] };
 export const RECIPES = "shared/recipes.json";
 export const SLOTS = ["Breakfast", "Lunch", "Dinner"] as const;
